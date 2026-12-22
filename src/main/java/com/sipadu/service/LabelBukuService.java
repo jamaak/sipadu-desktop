@@ -137,14 +137,21 @@ public class LabelBukuService {
 
         int barcodeW = bw - 28 * s;
         int barcodeH = 56 * s;
-        BufferedImage barcodeImg = barcodeService.generateCode128(id, barcodeW, barcodeH);
-        int ix = bx + (bw - barcodeImg.getWidth()) / 2;
+
+        // Render barcode pada resolusi 2x, lalu turunkan dengan nearest-neighbor.
+        // Ini menjaga modul garis Code 128 tetap tegas pada preview HiDPI Windows
+        // (mis. display scaling 125%/150%) dan saat label diekspor ke PNG.
+        int faktorResolusi = 2;
+        BufferedImage barcodeImg = barcodeService.generateCode128(
+                id, barcodeW * faktorResolusi, barcodeH * faktorResolusi);
+        int ix = bx + (bw - barcodeW) / 2;
         int iy = by + 8 * s;
 
         Graphics2D gb = (Graphics2D) g2.create();
         gb.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
         gb.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
-        gb.drawImage(barcodeImg, ix, iy, null);
+        gb.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        gb.drawImage(barcodeImg, ix, iy, barcodeW, barcodeH, null);
         gb.dispose();
 
         g2.setFont(FONT_SEMI.deriveFont(11f * s));
