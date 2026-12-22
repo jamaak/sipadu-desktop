@@ -1,23 +1,38 @@
 package com.sipadu.gui;
 
 import com.sipadu.model.Anggota;
+import com.sipadu.service.BarcodeService;
+import com.sipadu.service.KartuAnggotaService;
 
 import javax.swing.BoxLayout;
 import javax.swing.JComponent;
+import javax.swing.JFileChooser;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableModel;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.Window;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
 class AnggotaPanel extends Halaman {
     private final AppContext ctx;
+    private final BarcodeService barcodeService = new BarcodeService();
+    private final KartuAnggotaService kartuService = new KartuAnggotaService(barcodeService);
     private final Ui.Field nama = Ui.kolomIsi("Contoh: Rina Kartika");
     private final Ui.Field alamat = Ui.kolomIsi("Contoh: Jl. Diponegoro No. 8");
     private final Ui.Field telepon = Ui.kolomIsi("Contoh: 081298765432");
-    private final KartuId kartuId = new KartuId();
+    private final KartuId kartuId = new KartuId(barcodeService);
+    private final Ui.Btn downloadBtn = Ui.tombol("Download Kartu (PNG)", Ui.K.PRIMARY);
+    private final Ui.Btn pindaiBtn = Ui.tombol("Pindai Barcode", Ui.K.SOFT);
     private final javax.swing.JLabel ketKartu = Ui.lbl(" ", Ui.f(13), Ui.MUTED);
     private final DefaultTableModel model = Ui.model("ID Anggota", "Nama", "Status", "Aksi");
     private final Ui.Tabel tabel = Ui.tabel(model);
@@ -57,6 +72,14 @@ class AnggotaPanel extends Halaman {
         pratinjau.add(Ui.jarak(10));
         pratinjau.add(Ui.kiri(ketKartu));
         ketKartu.setVisible(false);
+        pratinjau.add(Ui.jarak(12));
+        downloadBtn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
+        pindaiBtn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
+        pratinjau.add(Ui.kiri(downloadBtn));
+        pratinjau.add(Ui.jarak(8));
+        pratinjau.add(Ui.kiri(pindaiBtn));
+        downloadBtn.addActionListener(e -> exportKartu());
+        pindaiBtn.addActionListener(e -> bukaScanner());
 
         daftar.setLayout(new BoxLayout(daftar, BoxLayout.Y_AXIS));
         daftar.add(Ui.kiri(Ui.judulKartu("Daftar Anggota", jumlah)));
@@ -178,12 +201,43 @@ class AnggotaPanel extends Halaman {
 
     private void perbaruiKartu() {
         kartuId.setAnggota(dipilih);
+        downloadBtn.setEnabled(dipilih != null);
         if (dipilih == null) {
             ketKartu.setText("Belum ada anggota.");
             ketKartu.setVisible(true);
             return;
         }
         ketKartu.setVisible(false);
+    }
+
+    private void exportKartu() {
+        if (dipilih == null) {
+            Ui.toast(this, "Pilih anggota terlebih dahulu.", true);
+            return;
+        }
+        JFileChooser fc = new JFileChooser();
+        fc.setDialogTitle("Simpan Kartu Anggota (PNG)");
+        fc.setFileFilter(new FileNameExtensionFilter("Gambar PNG (*.png)", "png"));
+        fc.setSelectedFile(new File(kartuService.namaFileDefault(dipilih)));
+        if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+        try {
+            Path hasil = kartuService.exportPng(dipilih, fc.getSelectedFile().toPath());
+            Ui.toast(this, "Kartu tersimpan: " + hasil.getFileName() + ".", false);
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            Ui.toast(this, ex.getMessage(), true);
+        }
+    }
+
+    private void bukaScanner() {
+        Window owner = SwingUtilities.getWindowAncestor(this);
+        BarcodeScannerDialog dialog = new BarcodeScannerDialog(owner, ctx, barcodeService, anggota -> {
+            dipilih = anggota;
+            perbaruiKartu();
+            Ui.toast(this, "Menampilkan ID Card " + anggota.getId() + ".", false);
+        });
+        dialog.setVisible(true);
     }
 
     private void daftar() {
@@ -200,23 +254,41 @@ class AnggotaPanel extends Halaman {
         }
     }
 
-    /** Kartu anggota gelap dengan aksen emas, meniru .idcard pada versi Electron. */
+    /** Kartu anggota gelap dengan aksen emas dan barcode Code 128. */
     private static final class KartuId extends JComponent {
+        private final BarcodeService barcodeService;
         private Anggota a;
+        private BufferedImage barcodeImg;
+        private String barcodeId;
+
+        KartuId(BarcodeService barcodeService) {
+            this.barcodeService = barcodeService;
+        }
 
         void setAnggota(Anggota a) {
             this.a = a;
+            if (a == null || a.getId() == null || a.getId().trim().isEmpty()) {
+                this.barcodeImg = null;
+                this.barcodeId = null;
+            } else if (!a.getId().equals(this.barcodeId)) {
+                this.barcodeId = a.getId();
+                try {
+                    this.barcodeImg = barcodeService.generateCode128(barcodeId, 240, 44);
+                } catch (IllegalArgumentException | IllegalStateException ex) {
+                    this.barcodeImg = null;
+                }
+            }
             repaint();
         }
 
         @Override
         public Dimension getPreferredSize() {
-            return new Dimension(100, 232);
+            return new Dimension(100, 304);
         }
 
         @Override
         public Dimension getMaximumSize() {
-            return new Dimension(Integer.MAX_VALUE, 232);
+            return new Dimension(Integer.MAX_VALUE, 304);
         }
 
         @Override
@@ -267,6 +339,26 @@ class AnggotaPanel extends Halaman {
                 g2.setColor(Color.WHITE);
                 g2.drawString(isi, w - 22 - g2.getFontMetrics().stringWidth(isi), y);
                 y += 21;
+            }
+
+            if (barcodeImg != null) {
+                int bx = 20, by = 224, bw = w - 40, bh = 62;
+                g2.setColor(Color.WHITE);
+                g2.fill(new RoundRectangle2D.Double(bx, by, bw, bh, 12, 12));
+                int maxImgW = Math.max(10, bw - 16);
+                int imgH = 38;
+                int imgW = Math.min(maxImgW, barcodeImg.getWidth());
+                int ix = bx + (bw - imgW) / 2;
+                int iy = by + 6;
+                Graphics2D gb = (Graphics2D) g2.create();
+                gb.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+                gb.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+                gb.drawImage(barcodeImg, ix, iy, imgW, imgH, null);
+                gb.dispose();
+                g2.setFont(Ui.fs(10));
+                g2.setColor(Ui.INK);
+                String label = a.getId() + " • CODE 128";
+                g2.drawString(label, bx + (bw - g2.getFontMetrics().stringWidth(label)) / 2, by + bh - 6);
             }
             g2.dispose();
         }
