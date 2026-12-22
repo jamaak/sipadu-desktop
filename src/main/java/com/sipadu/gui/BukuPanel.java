@@ -1,6 +1,16 @@
 package com.sipadu.gui;
 
 import com.sipadu.model.Buku;
+import com.sipadu.service.BarcodeService;
+
+import javax.imageio.ImageIO;
+import javax.swing.ImageIcon;
+import javax.swing.JFileChooser;
+import javax.swing.JLabel;
+import javax.swing.filechooser.FileNameExtensionFilter;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.Path;
 
 import javax.swing.BoxLayout;
 import javax.swing.JPanel;
@@ -12,6 +22,7 @@ import java.util.List;
 /** Manajemen Buku (Admin): cari, tambah, ubah, hapus. */
 class BukuPanel extends Halaman {
     private final AppContext ctx;
+    private final BarcodeService barcodeService = new BarcodeService();
     private final Ui.Combo<String> jenis = Ui.pilihan("Judul", "Penulis", "Kategori");
     private final Ui.Field kata = Ui.kolomIsi("Masukkan kata kunci...");
     private final DefaultTableModel model = Ui.model("ID", "Judul / Penulis", "Kategori", "Stok tersedia",
@@ -51,8 +62,7 @@ class BukuPanel extends Halaman {
         };
         info.setPreferredSize(new Dimension(16, 16));
         catatan.add(info, BorderLayout.WEST);
-        javax.swing.JComponent isiCatatan = Ui.teks("Judul wajib diisi, stok tidak boleh negatif, buku yang sedang "
-                + "dipinjam tidak dapat dihapus, dan buku rusak atau hilang disesuaikan manual lewat stok.");
+        javax.swing.JComponent isiCatatan = Ui.teks("Setiap buku memiliki barcode Code 128 berdasarkan ID buku. Gunakan tombol Barcode untuk melihat atau menyimpan PNG; scanner USB dapat dipakai pada form peminjaman. Judul wajib diisi dan stok tidak boleh negatif.");
         isiCatatan.setFont(Ui.f(13));
         isiCatatan.setForeground(new java.awt.Color(0x7A5200));
         catatan.add(isiCatatan, BorderLayout.CENTER);
@@ -87,14 +97,16 @@ class BukuPanel extends Halaman {
         saring.add(bawah, BorderLayout.EAST);
         daftar.add(Ui.kiri(saring));
         daftar.add(Ui.kiri(Ui.kotakTabel(tabel)));
-        int[] lebar = {60, 250, 120, 100, 110, 170};
+        int[] lebar = {60, 250, 120, 100, 110, 260};
         for (int i = 0; i < lebar.length; i++) {
             tabel.getColumnModel().getColumn(i).setPreferredWidth(lebar[i]);
         }
-        tabel.lebarResponsif(new int[]{60, 0, 112, 106, 126, 124}, new int[]{52, 0, 96, 60, 104, 118});
+        tabel.lebarResponsif(new int[]{60, 0, 112, 106, 126, 230}, new int[]{52, 0, 96, 60, 104, 220});
         Ui.padaAksi(tabel, 5, (baris, tombol) -> {
             Buku b = tampil.get(baris);
             if (tombol == 0) {
+                tampilkanBarcode(b);
+            } else if (tombol == 1) {
                 form(b);
             } else {
                 hapus(b);
@@ -116,7 +128,8 @@ class BukuPanel extends Halaman {
                     new Ui.Pill(b.getKategori(), Ui.Warna.BIRU, ""), b.getStok(),
                     new Ui.Pill(dipinjam + " dipinjam", dipinjam > 0 ? Ui.Warna.KUNING : Ui.Warna.HIJAU,
                             dipinjam > 0 ? "open" : "ok"),
-                    Ui.Aksi.dari(new Ui.Act("Ubah", Ui.K.SOFT, true),
+                    Ui.Aksi.dari(new Ui.Act("Barcode", Ui.K.PRIMARY, true),
+                            new Ui.Act("Ubah", Ui.K.SOFT, true),
                             new Ui.Act("Hapus", Ui.K.DANGER, dipinjam == 0))});
         }
         daftar.revalidate();
@@ -171,6 +184,52 @@ class BukuPanel extends Halaman {
         if (ok) {
             refresh();
             Ui.toast(this, lama == null ? "Buku ditambahkan." : "Buku diperbarui.", false);
+        }
+    }
+
+
+    /** Menampilkan barcode Code 128 berdasarkan ID unik buku dan menyediakan ekspor PNG. */
+    private void tampilkanBarcode(Buku buku) {
+        BufferedImage gambar;
+        try {
+            gambar = barcodeService.generateCode128(buku.getId(), 560, 140);
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            Ui.toast(this, ex.getMessage(), true);
+            return;
+        }
+        JPanel isi = new JPanel(new BorderLayout(0, 12));
+        isi.setOpaque(false);
+        isi.add(Ui.lbl(buku.getJudul(), Ui.fh(16), Ui.INK), BorderLayout.NORTH);
+        JLabel barcode = new JLabel(new ImageIcon(gambar));
+        barcode.setHorizontalAlignment(JLabel.CENTER);
+        barcode.setBorder(Ui.pad(12, 8, 8, 8));
+        isi.add(barcode, BorderLayout.CENTER);
+        JLabel kode = Ui.lbl("Kode Buku: " + buku.getId(), Ui.f(14), Ui.MUTED);
+        kode.setHorizontalAlignment(JLabel.CENTER);
+        isi.add(kode, BorderLayout.SOUTH);
+        isi.setPreferredSize(new Dimension(600, 230));
+        Ui.Btn simpan = Ui.tombol("Simpan Barcode PNG", Ui.K.PRIMARY);
+        simpan.addActionListener(e -> simpanBarcode(buku, gambar));
+        JPanel pembungkus = new JPanel(new BorderLayout(0, 10));
+        pembungkus.setOpaque(false);
+        pembungkus.add(isi, BorderLayout.CENTER);
+        pembungkus.add(simpan, BorderLayout.SOUTH);
+        Ui.modal(this, "Barcode Buku", pembungkus, null, Ui.K.PRIMARY, null);
+    }
+
+    private void simpanBarcode(Buku buku, BufferedImage gambar) {
+        JFileChooser fc = new JFileChooser();
+        fc.setDialogTitle("Simpan Barcode Buku (PNG)");
+        fc.setFileFilter(new FileNameExtensionFilter("Gambar PNG (*.png)", "png"));
+        fc.setSelectedFile(new java.io.File("barcode-" + buku.getId().toLowerCase() + ".png"));
+        if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        Path tujuan = fc.getSelectedFile().toPath();
+        if (!tujuan.toString().toLowerCase().endsWith(".png")) tujuan = Path.of(tujuan + ".png");
+        try {
+            ImageIO.write(gambar, "png", tujuan.toFile());
+            Ui.toast(this, "Barcode tersimpan: " + tujuan.getFileName(), false);
+        } catch (IOException ex) {
+            Ui.toast(this, "Gagal menyimpan barcode: " + ex.getMessage(), true);
         }
     }
 

@@ -22,6 +22,7 @@ class PeminjamanPanel extends Halaman {
     private final AppContext ctx;
     private final Ui.Combo<String> cbAnggota = new Ui.Combo<>();
     private final Ui.Combo<String> cbBuku = new Ui.Combo<>();
+    private final Ui.Field scanBuku = Ui.kolomIsi("Scan barcode buku atau ketik ID, mis. B001");
     private final Ui.Field tglPinjam = Ui.kolomIsi("dd-MM-yyyy");
     private final Ui.Field tglTempo = Ui.kolomIsi("");
     private final DefaultTableModel model = Ui.model("Anggota / Buku", "Tanggal pinjam", "Jatuh tempo", "Status",
@@ -39,6 +40,10 @@ class PeminjamanPanel extends Halaman {
         Ui.Card form = new Ui.Card();
         form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
         form.add(Ui.kiri(Ui.lbl("Peminjaman Baru", Ui.fh(18), Ui.INK)));
+        form.add(Ui.kiri(Ui.labelForm("Scan Barcode Buku")));
+        scanBuku.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
+        form.add(Ui.kiri(scanBuku));
+        scanBuku.addActionListener(e -> pilihBukuDariBarcode());
         JPanel pilih = new JPanel(new GridLayout(1, 2, 14, 0));
         pilih.setOpaque(false);
         for (Object[] r : new Object[][]{{"Anggota", cbAnggota}, {"Buku", cbBuku}}) {
@@ -213,6 +218,24 @@ class PeminjamanPanel extends Halaman {
             return "";
         }
         return ((String) cb.getSelectedItem()).split(" — ")[0];
+    }
+
+    /** Scanner USB bertindak seperti keyboard: hasil scan ID buku masuk lalu diakhiri Enter. */
+    private void pilihBukuDariBarcode() {
+        String kode = scanBuku.getText() == null ? "" : scanBuku.getText().trim().toUpperCase();
+        if (kode.isEmpty()) return;
+        for (int i = 1; i < cbBuku.getItemCount(); i++) {
+            String item = cbBuku.getItemAt(i);
+            if (item != null && item.split(" — ")[0].equalsIgnoreCase(kode)) {
+                cbBuku.setSelectedIndex(i);
+                scanBuku.setText("");
+                Ui.toast(this, "Buku " + kode + " dipilih dari barcode.", false);
+                return;
+            }
+        }
+        Ui.toast(this, "Barcode " + kode + " tidak ditemukan atau stok buku habis.", true);
+        scanBuku.selectAll();
+        scanBuku.requestFocusInWindow();
     }
 
     private void pinjam() {
