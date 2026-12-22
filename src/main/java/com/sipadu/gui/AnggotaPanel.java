@@ -1,62 +1,48 @@
 package com.sipadu.gui;
 
 import com.sipadu.model.Anggota;
-import com.sipadu.service.BarcodeService;
-import com.sipadu.service.KartuAnggotaService;
 
 import javax.swing.BoxLayout;
 import javax.swing.JComponent;
-import javax.swing.JFileChooser;
 import javax.swing.JPanel;
-import javax.swing.SwingUtilities;
-import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableModel;
 import java.awt.Color;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.GridLayout;
-import java.awt.RenderingHints;
-import java.awt.geom.RoundRectangle2D;
-import java.awt.image.BufferedImage;
-import java.io.File;
-import java.nio.file.Path;
 import java.util.List;
 
 class AnggotaPanel extends Halaman {
     private final AppContext ctx;
-    private final BarcodeService barcodeService = new BarcodeService();
-    private final KartuAnggotaService kartuService = new KartuAnggotaService(barcodeService);
-    private final Ui.Field nama = Ui.kolomIsi("Masukkan nama lengkap");
-    private final Ui.Field alamat = Ui.kolomIsi("Masukkan alamat");
-    private final Ui.Field telepon = Ui.kolomIsi("08xxxxxxxxxx");
-    private final KartuId kartuId = new KartuId(kartuService);
+    private final Ui.Field nama = Ui.kolomIsi("Contoh: Rina Kartika");
+    private final Ui.Field alamat = Ui.kolomIsi("Contoh: Jl. Diponegoro No. 8");
+    private final Ui.Field telepon = Ui.kolomIsi("Contoh: 081298765432");
+    private final KartuId kartuId = new KartuId();
     private final javax.swing.JLabel ketKartu = Ui.lbl(" ", Ui.f(13), Ui.MUTED);
-    private final Ui.Btn downloadBtn = Ui.tombol("Download Kartu (PNG)", Ui.K.PRIMARY);
-    private final Ui.Btn scanBtn = Ui.tombol("Pindai Barcode", Ui.K.SOFT);
     private final DefaultTableModel model = Ui.model("ID Anggota", "Nama", "Status", "Aksi");
     private final Ui.Tabel tabel = Ui.tabel(model);
-    private final JPanel judulDaftar = new Ui.Baris(new java.awt.BorderLayout());
+    private final javax.swing.JLabel jumlah = Ui.lbl(" ", Ui.fs(12), Ui.MUTED);
     private final Ui.Card daftar = new Ui.Card();
     private List<Anggota> tampil = List.of();
     private Anggota dipilih;
 
     AnggotaPanel(AppContext ctx) {
-        super(null, "Keanggotaan", "Daftarkan anggota, lihat kartu anggota, dan kelola status keanggotaan.", null);
+        super(null, "Keanggotaan", "Daftarkan anggota baru, lihat pratinjau kartu anggota, dan kelola status keanggotaan.", null);
         this.ctx = ctx;
+        ringkas("Keanggotaan", "Daftarkan anggota baru, lihat pratinjau kartu anggota, dan kelola status keanggotaan.");
+        tabel.ringan();
 
         Ui.Card form = new Ui.Card();
         form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
         form.add(Ui.kiri(Ui.lbl("Daftar Anggota Baru", Ui.fh(18), Ui.INK)));
+        form.add(Ui.jarak(4));
+        form.add(Ui.kiri(Ui.lbl("ID Anggota dibuat otomatis saat disimpan.", Ui.f(12), Ui.MUTED)));
         for (Object[] r : new Object[][]{{"Nama lengkap", nama}, {"Alamat", alamat}, {"Nomor telepon", telepon}}) {
             form.add(Ui.kiri(Ui.labelForm((String) r[0])));
             Ui.Field f = (Ui.Field) r[1];
             f.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
             form.add(Ui.kiri(f));
         }
-        form.add(Ui.jarak(12));
-        form.add(Ui.kiri(Ui.lbl("ID anggota dibuat otomatis setelah pendaftaran berhasil.", Ui.f(13), Ui.MUTED)));
         form.add(Ui.jarak(16));
         Ui.Btn daftarBtn = Ui.tombol("+ Daftarkan Anggota", Ui.K.PRIMARY);
         daftarBtn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
@@ -66,37 +52,40 @@ class AnggotaPanel extends Halaman {
 
         Ui.Card pratinjau = new Ui.Card();
         pratinjau.setLayout(new BoxLayout(pratinjau, BoxLayout.Y_AXIS));
-        pratinjau.add(Ui.kiri(Ui.lbl("Pratinjau ID Card", Ui.fh(18), Ui.INK)));
-        pratinjau.add(Ui.jarak(14));
+        pratinjau.add(Ui.kiri(Ui.judulKartu("Pratinjau ID Card", Ui.lbl("Kartu Resmi", Ui.fs(12), Ui.MUTED))));
         pratinjau.add(Ui.kiri(kartuId));
         pratinjau.add(Ui.jarak(10));
         pratinjau.add(Ui.kiri(ketKartu));
-        pratinjau.add(Ui.jarak(12));
-        JPanel aksiKartu = new Ui.Baris(new GridLayout(1, 2, 12, 0));
-        aksiKartu.add(downloadBtn);
-        aksiKartu.add(scanBtn);
-        pratinjau.add(Ui.kiri(aksiKartu));
-        downloadBtn.addActionListener(e -> downloadKartu());
-        scanBtn.addActionListener(e -> bukaScanner());
-
-        JPanel dua = new JPanel(new GridLayout(1, 2, 24, 0));
-        dua.setOpaque(false);
-        dua.add(form);
-        dua.add(pratinjau);
-        tambah(dua);
-        tambah(Ui.jarakKomponen(20));
+        ketKartu.setVisible(false);
 
         daftar.setLayout(new BoxLayout(daftar, BoxLayout.Y_AXIS));
-        judulDaftar.setOpaque(false);
-        daftar.add(Ui.kiri(judulDaftar));
+        daftar.add(Ui.kiri(Ui.judulKartu("Daftar Anggota", jumlah)));
         daftar.add(Ui.kiri(Ui.kotakTabel(tabel)));
         daftar.add(Ui.jarak(12));
-        daftar.add(Ui.kiri(Ui.lbl("Pencabutan blacklist tidak menghapus kewajiban pengembalian buku yang terlambat.",
-                Ui.f(13), Ui.MUTED)));
-        int[] lebar = {140, 380, 160, 330};
+        Ui.Card ket = new Ui.Card(new Color(0xF5F7FC), Ui.LINE);
+        ket.arc = 16;
+        ket.setBorder(Ui.pad(9, 14, 16, 14));
+        ket.setLayout(new java.awt.BorderLayout(10, 0));
+        JComponent info = new JComponent() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = Ui.aa(g);
+                Icons.draw(g2, "info", 0, 1, 16, Ui.BLUE);
+                g2.dispose();
+            }
+        };
+        info.setPreferredSize(new Dimension(16, 16));
+        ket.add(info, java.awt.BorderLayout.WEST);
+        JComponent isiKet = Ui.teks("Keterangan: mencabut status blacklist tidak menghapus kewajiban anggota "
+                + "untuk mengembalikan buku yang masih dipinjam.");
+        isiKet.setFont(Ui.f(13));
+        ket.add(isiKet, java.awt.BorderLayout.CENTER);
+        daftar.add(Ui.kiri(ket));
+        int[] lebar = {90, 200, 100, 260};
         for (int i = 0; i < lebar.length; i++) {
             tabel.getColumnModel().getColumn(i).setPreferredWidth(lebar[i]);
         }
+        tabel.lebarTetap(96, 0, 100, 236);
         Ui.padaAksi(tabel, 3, (baris, tombol) -> {
             Anggota a = tampil.get(baris);
             if (tombol == 0) {
@@ -109,9 +98,61 @@ class AnggotaPanel extends Halaman {
                 Ui.toast(this, "Status blacklist " + a.getId() + " dicabut.", false);
             }
         });
-        tambah(daftar);
+        tambah(new Susun(form, pratinjau, daftar));
         selesai();
         refresh();
+    }
+
+    /** Lebar cukup: form dan kartu di kiri, tabel di kanan. Sempit: berdampingan, tabel di bawah. */
+    private static final class Susun extends JPanel {
+        private final JComponent a, b, c;
+
+        Susun(JComponent a, JComponent b, JComponent c) {
+            super(null);
+            this.a = a;
+            this.b = b;
+            this.c = c;
+            setOpaque(false);
+            add(a);
+            add(b);
+            add(c);
+            addComponentListener(new java.awt.event.ComponentAdapter() {
+                @Override
+                public void componentResized(java.awt.event.ComponentEvent e) {
+                    revalidate();
+                }
+            });
+        }
+
+        private int atur(int w, boolean pasang) {
+            int ha = a.getPreferredSize().height, hb = b.getPreferredSize().height, hc = c.getPreferredSize().height;
+            if (w >= 920) {
+                if (pasang) {
+                    a.setBounds(0, 0, 310, ha);
+                    b.setBounds(0, ha + 16, 310, hb);
+                    c.setBounds(330, 0, w - 330, hc);
+                }
+                return Math.max(ha + 16 + hb, hc);
+            }
+            int atas = Math.max(ha, hb), separuh = (w - 16) / 2;
+            if (pasang) {
+                a.setBounds(0, 0, separuh, atas);
+                b.setBounds(separuh + 16, 0, w - separuh - 16, atas);
+                c.setBounds(0, atas + 16, w, hc);
+            }
+            return atas + 16 + hc;
+        }
+
+        @Override
+        public void doLayout() {
+            atur(getWidth(), true);
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            int w = getWidth() > 0 ? getWidth() : 700;
+            return new Dimension(w, atur(w, false));
+        }
     }
 
     @Override
@@ -122,16 +163,14 @@ class AnggotaPanel extends Halaman {
         }
         model.setRowCount(0);
         for (Anggota a : tampil) {
-            Ui.Act cabut = new Ui.Act("Cabut Blacklist", Ui.K.SOFT, true);
-            model.addRow(new Object[]{a.getId(), a.getNama(),
-                    a.isBlacklist() ? new Ui.Pill("Blacklist", Ui.Warna.MERAH) : new Ui.Pill("Aktif", Ui.Warna.BIRU),
+            Ui.Act cabut = new Ui.Act("Cabut Blacklist", Ui.K.GOLD, true);
+            model.addRow(new Object[]{a.getId(), new Ui.Dua(a.getNama(), ""),
+                    a.isBlacklist() ? new Ui.Pill("Blacklist", Ui.Warna.MERAH, "ban") : new Ui.Pill("Aktif", Ui.Warna.HIJAU),
                     a.isBlacklist()
                             ? Ui.Aksi.dari(new Ui.Act("Lihat ID Card", Ui.K.SOFT, true), cabut)
                             : Ui.Aksi.dari(new Ui.Act("Lihat ID Card", Ui.K.SOFT, true))});
         }
-        judulDaftar.removeAll();
-        judulDaftar.add(Ui.judulKartu("Daftar Anggota", Ui.lencana(tampil.size() + " anggota", Ui.Warna.BIRU)));
-        judulDaftar.revalidate();
+        jumlah.setText(tampil.size() + " anggota terdaftar");
         perbaruiKartu();
         daftar.revalidate();
         daftar.repaint();
@@ -139,53 +178,12 @@ class AnggotaPanel extends Halaman {
 
     private void perbaruiKartu() {
         kartuId.setAnggota(dipilih);
-        downloadBtn.setEnabled(dipilih != null);
         if (dipilih == null) {
             ketKartu.setText("Belum ada anggota.");
+            ketKartu.setVisible(true);
             return;
         }
-        StringBuilder sb = new StringBuilder("Terdaftar " + Ui.tgl(dipilih.getTanggalDaftar()));
-        if (!dipilih.getAlamat().isEmpty()) {
-            sb.append(" • ").append(dipilih.getAlamat());
-        }
-        if (!dipilih.getTelepon().isEmpty()) {
-            sb.append(" • ").append(dipilih.getTelepon());
-        }
-        ketKartu.setText(sb.toString());
-    }
-
-    private void downloadKartu() {
-        if (dipilih == null) {
-            Ui.toast(this, "Pilih anggota terlebih dahulu sebelum mengunduh kartu.", true);
-            return;
-        }
-        JFileChooser fc = new JFileChooser();
-        fc.setDialogTitle("Simpan Kartu Anggota (PNG)");
-        fc.setFileFilter(new FileNameExtensionFilter("Gambar PNG (*.png)", "png"));
-        fc.setSelectedFile(new File(kartuService.namaFileDefault(dipilih)));
-        if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
-            return;
-        }
-        try {
-            Path tersimpan = kartuService.exportPng(dipilih, fc.getSelectedFile().toPath());
-            Ui.toast(this, "Kartu anggota berhasil disimpan: " + tersimpan.getFileName(), false);
-        } catch (IllegalArgumentException | IllegalStateException ex) {
-            Ui.toast(this, ex.getMessage(), true);
-        }
-    }
-
-    private void bukaScanner() {
-        BarcodeScannerDialog dialog = new BarcodeScannerDialog(
-                SwingUtilities.getWindowAncestor(this),
-                ctx,
-                barcodeService,
-                anggota -> {
-                    dipilih = anggota;
-                    perbaruiKartu();
-                    Ui.toast(this, "Menampilkan kartu hasil scan: " + anggota.getId() + ".", false);
-                }
-        );
-        dialog.setVisible(true);
+        ketKartu.setVisible(false);
     }
 
     private void daftar() {
@@ -202,69 +200,74 @@ class AnggotaPanel extends Halaman {
         }
     }
 
-    /** Pratinjau kartu anggota SIPADU lengkap dengan barcode Code 128 dari KartuAnggotaService. */
+    /** Kartu anggota gelap dengan aksen emas, meniru .idcard pada versi Electron. */
     private static final class KartuId extends JComponent {
-        private final KartuAnggotaService service;
         private Anggota a;
-        private String kunciCache = "";
-        private BufferedImage cacheGambar;
-
-        KartuId(KartuAnggotaService service) {
-            this.service = service;
-        }
 
         void setAnggota(Anggota a) {
             this.a = a;
-            if (a == null) {
-                kunciCache = "";
-                cacheGambar = null;
-            } else {
-                String kunciBaru = a.getId() + "|" + a.getNama() + "|" + a.getAlamat()
-                        + "|" + a.getTelepon() + "|" + a.isBlacklist() + "|" + a.getTanggalDaftar();
-                if (!kunciBaru.equals(kunciCache)) {
-                    cacheGambar = service.buatGambarKartu(a);
-                    kunciCache = kunciBaru;
-                }
-            }
             repaint();
         }
 
         @Override
         public Dimension getPreferredSize() {
-            return new Dimension(100, 260);
+            return new Dimension(100, 232);
         }
 
         @Override
         public Dimension getMaximumSize() {
-            return new Dimension(Integer.MAX_VALUE, 260);
+            return new Dimension(Integer.MAX_VALUE, 232);
         }
 
         @Override
         protected void paintComponent(Graphics g) {
-            if (a == null || cacheGambar == null) {
+            if (a == null) {
                 return;
             }
             Graphics2D g2 = Ui.aa(g);
-            int w = getWidth(), h = getHeight() - 4;
-            double rasio = (double) KartuAnggotaService.LEBAR_KARTU / KartuAnggotaService.TINGGI_KARTU;
-            int drawW = w;
-            int drawH = (int) Math.round(drawW / rasio);
-            if (drawH > h) {
-                drawH = h;
-                drawW = (int) Math.round(drawH * rasio);
+            int w = getWidth(), h = getHeight();
+            Color redup = new Color(0x9AA6CC);
+            g2.setColor(Ui.INK);
+            g2.fillRoundRect(0, 0, w, h, 28, 28);
+            g2.setColor(Ui.GOLD);
+            g2.fillRoundRect(w - 44, -6, 22, 36, 8, 8);
+            g2.setColor(Color.WHITE);
+            g2.setFont(Ui.fh(15));
+            g2.drawString("SIPADU", 22, 39);
+            g2.setColor(redup);
+            g2.setFont(Ui.f(12));
+            g2.drawString("Kartu Anggota", 22, 57);
+            boolean hitam = a.isBlacklist();
+            String st = hitam ? "Blacklist" : "Aktif";
+            Color tx = hitam ? Ui.MERAH : Ui.HIJAU;
+            g2.setFont(Ui.fs(11));
+            int pw = g2.getFontMetrics().stringWidth(st) + 34, px = w - 52 - pw;
+            g2.setColor(new Color(hitam ? 0xFDECEA : 0xE8F5EE));
+            g2.fillRoundRect(px, 30, pw, 22, 22, 22);
+            Icons.draw(g2, hitam ? "ban" : "ok", px + 9, 35, 12, tx);
+            g2.setColor(tx);
+            g2.drawString(st, px + 25, 45);
+            g2.setColor(new Color(0x26345F));
+            g2.fillRect(22, 74, w - 44, 1);
+            g2.fillRect(22, 140, w - 44, 1);
+            g2.setColor(Ui.GOLD);
+            g2.drawString(a.getId(), 22, 94);
+            g2.setColor(Color.WHITE);
+            g2.setFont(Ui.fh(19));
+            g2.drawString(Ui.potong(a.getNama(), g2.getFontMetrics(), w - 44), 22, 121);
+            String[][] info = {{"Tanggal daftar", a.getTanggalDaftar().format(Ui.TGL)},
+                    {"Alamat", a.getAlamat()}, {"Telepon", a.getTelepon()}};
+            int y = 161;
+            for (String[] baris : info) {
+                g2.setFont(Ui.f(12));
+                g2.setColor(redup);
+                g2.drawString(baris[0], 22, y);
+                int sisa = w - 56 - g2.getFontMetrics().stringWidth(baris[0]);
+                String isi = baris[1].isEmpty() ? "-" : Ui.potong(baris[1], g2.getFontMetrics(), sisa);
+                g2.setColor(Color.WHITE);
+                g2.drawString(isi, w - 22 - g2.getFontMetrics().stringWidth(isi), y);
+                y += 21;
             }
-            int dx = (w - drawW) / 2;
-            int dy = (h - drawH) / 2;
-
-            g2.setColor(new Color(14, 26, 61, 45));
-            g2.fill(new RoundRectangle2D.Double(dx + 4, dy + 6, drawW - 8, drawH, 16, 16));
-
-            RoundRectangle2D clip = new RoundRectangle2D.Double(dx, dy, drawW, drawH, 14, 14);
-            Graphics2D c = (Graphics2D) g2.create();
-            c.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            c.clip(clip);
-            c.drawImage(cacheGambar, dx, dy, drawW, drawH, null);
-            c.dispose();
             g2.dispose();
         }
     }

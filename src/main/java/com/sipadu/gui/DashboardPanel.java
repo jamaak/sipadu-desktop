@@ -17,7 +17,6 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.GradientPaint;
-import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Graphics;
@@ -35,7 +34,7 @@ class DashboardPanel extends Halaman {
     private final AppContext ctx;
     private final Runnable bukaData;
     private final Stat sKunjungan = new Stat("Jumlah Kunjungan", "group", Ui.BLUE, Ui.VIOLET, Color.WHITE);
-    private final Stat sAnggota = new Stat("Jumlah Anggota Terdaftar", "idcard", Ui.TEAL, new Color(0x1BB58C),
+    private final Stat sAnggota = new Stat("Jumlah Anggota Terdaftar", "user", new Color(0x075A5D), new Color(0x0D7A72),
             Color.WHITE);
     private final Stat sPinjam = new Stat("Jumlah Peminjam Aktif", "book", Ui.GOLD, new Color(0xFF8A3D), Ui.INK);
 
@@ -47,31 +46,80 @@ class DashboardPanel extends Halaman {
     private final Ui.Tabel tBlacklist = Ui.tabel(mBlacklist);
     private final Populer populer = new Populer();
     private final JComponent teksPeringatan = Ui.teks(" ");
-    private final JPanel kartuPeringatan;
+    private Ui.Card kartuPeringatan;
+    private JPanel isiTabel;
+    private JComponent kosong;
+    private Ui.Card kTerlambat;
+    private Color garisAtas = Ui.MERAH;
+    private boolean aman;
     private final JPanel judulTerlambat = new Ui.Baris(new BorderLayout());
 
     DashboardPanel(AppContext ctx, Runnable bukaData) {
-        super("SIPADU  •  MONITORING EKSEKUTIF", "Dashboard Pelaporan",
+        super(null, "Dashboard Pelaporan",
                 "Ringkasan operasional dan tren aktivitas perpustakaan terkini.",
                 Ui.tombol("Unduh Ringkasan", Ui.K.GOLD));
         this.ctx = ctx;
         this.bukaData = bukaData;
+        ringkas("Dashboard Pelaporan", "Ringkasan operasional dan tren aktivitas perpustakaan terkini.");
+        Ui.Card p = new Ui.Card();
+        p.setLayout(new BorderLayout(14, 0));
+        p.setBorder(Ui.pad(12, 18, 20, 16));
+        JComponent tanda = new JComponent() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = Ui.aa(g);
+                Icons.draw(g2, aman ? "ok" : "warn", 0, (getHeight() - 24) / 2.0, 24, teksPeringatan.getForeground());
+                g2.dispose();
+            }
+        };
+        tanda.setPreferredSize(new Dimension(24, 24));
+        JPanel t = Ui.kolom();
+        t.add(Ui.kiri(Ui.lbl("Perhatian Operasional Sirkulasi", Ui.fh(16), Ui.INK)));
+        t.add(Ui.jarak(2));
+        t.add(Ui.kiri(teksPeringatan));
+        Ui.Btn buka = Ui.tombol("Buka Data Peminjam", Ui.K.GHOST);
+        buka.addActionListener(e -> this.bukaData.run());
+        JPanel ke = new JPanel(new GridBagLayout());
+        ke.setOpaque(false);
+        ke.add(buka);
+        p.add(tanda, BorderLayout.WEST);
+        p.add(t, BorderLayout.CENTER);
+        p.add(ke, BorderLayout.EAST);
+        kartuPeringatan = p;
+        tambah(p);
+        tambah(Ui.jarakKomponen(12));
         ((Ui.Btn) aksiKanan).addActionListener(e -> unduh());
 
-        JPanel tiga = new JPanel(new GridLayout(1, 3, 24, 0));
+        JPanel tiga = new JPanel(new GridLayout(1, 3, 16, 0));
         tiga.setOpaque(false);
         tiga.add(sKunjungan);
         tiga.add(sAnggota);
         tiga.add(sPinjam);
         tambah(tiga);
-        tambah(Ui.jarakKomponen(24));
+        tambah(Ui.jarakKomponen(12));
 
         // terlambat (kiri, lebar) + buku terpopuler (kanan)
-        Ui.Card kTerlambat = new Ui.Card();
+        kTerlambat = new Ui.Card() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = Ui.aa(g);
+                g2.clip(new RoundRectangle2D.Double(0, 0, getWidth() - 1, getHeight() - 9, arc, arc));
+                g2.setColor(garisAtas);
+                g2.fillRect(0, 0, getWidth(), 4);
+                g2.dispose();
+            }
+        };
         kTerlambat.setLayout(new BoxLayout(kTerlambat, BoxLayout.Y_AXIS));
         judulTerlambat.setOpaque(false);
         kTerlambat.add(Ui.kiri(judulTerlambat));
-        kTerlambat.add(Ui.kiri(Ui.kotakTabel(tTerlambat)));
+        isiTabel = new Ui.Baris(new BorderLayout());
+        isiTabel.setOpaque(false);
+        kosong = Ui.teks("Tidak ada peminjaman yang melewati batas waktu pengembalian saat ini.");
+        kTerlambat.add(Ui.kiri(isiTabel));
+        tTerlambat.ringan();
+        tKunjungan.ringan();
+        tBlacklist.ringan();
         kTerlambat.add(javax.swing.Box.createVerticalGlue());
         tTerlambat.setRowHeight(56);
         Ui.Card kPopuler = new Ui.Card();
@@ -82,22 +130,10 @@ class DashboardPanel extends Halaman {
         kPopuler.add(Ui.kiri(populer));
         kPopuler.add(javax.swing.Box.createVerticalGlue());
 
-        JPanel baris1 = new JPanel(new GridBagLayout());
+        JPanel baris1 = new JPanel(new Lajur(2));
         baris1.setOpaque(false);
-        GridBagConstraints c = new GridBagConstraints();
-        c.fill = GridBagConstraints.BOTH;
-        c.weighty = 1;
-        c.gridy = 0;
-        c.gridx = 0;
-        c.weightx = 2;
-        baris1.add(kTerlambat, c);
-        c.gridx = 1;
-        c.weightx = 1;
-        c.insets = new java.awt.Insets(0, 24, 0, 0);
-        baris1.add(kPopuler, c);
         tambah(baris1);
-        tambah(Ui.jarakKomponen(24));
-
+        tambah(Ui.jarakKomponen(12));
         Ui.Card kKunjungan = new Ui.Card();
         kKunjungan.setLayout(new BoxLayout(kKunjungan, BoxLayout.Y_AXIS));
         kKunjungan.add(Ui.kiri(Ui.judulKartu("Kunjungan Terbaru", null)));
@@ -108,37 +144,71 @@ class DashboardPanel extends Halaman {
         kBlacklist.add(Ui.kiri(Ui.judulKartu("Anggota Di-blacklist", null)));
         kBlacklist.add(Ui.kiri(Ui.kotakTabel(tBlacklist)));
         kBlacklist.add(javax.swing.Box.createVerticalGlue());
-        JPanel baris2 = new JPanel(new GridBagLayout());
+        JPanel baris2 = new JPanel(new Lajur(1.6));
         baris2.setOpaque(false);
-        c = new GridBagConstraints();
-        c.fill = GridBagConstraints.BOTH;
-        c.weighty = 1;
-        c.weightx = 1;
-        baris2.add(kKunjungan, c);
-        c.insets = new java.awt.Insets(0, 24, 0, 0);
-        baris2.add(kBlacklist, c);
         tambah(baris2);
-        tambah(Ui.jarakKomponen(24));
-
-        // banner perhatian
-        Ui.Card p = new Ui.Card(new Color(0xFFF3D1), new Color(0xF2D58A));
-        p.setLayout(new BorderLayout(20, 0));
-        JPanel t = Ui.kolom();
-        t.add(Ui.kiri(Ui.lbl("Perhatian Operasional Sirkulasi", Ui.fh(16), new Color(0x6B5200))));
-        t.add(Ui.jarak(6));
-        teksPeringatan.setForeground(new Color(0x6B5200));
-        t.add(Ui.kiri(teksPeringatan));
-        p.add(t, BorderLayout.CENTER);
-        Ui.Btn buka = Ui.tombol("Buka Data Peminjam  →", Ui.K.GHOST);
-        buka.addActionListener(e -> this.bukaData.run());
-        JPanel ke = new JPanel(new GridBagLayout());
-        ke.setOpaque(false);
-        ke.add(buka);
-        p.add(ke, BorderLayout.EAST);
-        kartuPeringatan = p;
-        tambah(p);
+        baris1.add(kTerlambat);
+        baris1.add(kPopuler);
+        baris2.add(kKunjungan);
+        baris2.add(kBlacklist);
+        addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                baris1.revalidate();
+                baris2.revalidate();
+            }
+        });
         selesai();
         refresh();
+    }
+
+    /** Dua kartu berdampingan menurut rasio; menjadi satu kolom bila sempit. */
+    private static final class Lajur implements java.awt.LayoutManager {
+        private final double rasio;
+
+        Lajur(double rasio) {
+            this.rasio = rasio;
+        }
+
+        private Dimension atur(java.awt.Container p, boolean pasang) {
+            int w = p.getWidth() > 0 ? p.getWidth() : 1100;
+            JComponent a = (JComponent) p.getComponent(0);
+            JComponent b = (JComponent) p.getComponent(1);
+            boolean satu = w < 850;
+            int wa = satu ? w : (int) ((w - 16) * rasio / (rasio + 1));
+            int wb = satu ? w : w - 16 - wa;
+            int ha = a.getPreferredSize().height;
+            int hb = b.getPreferredSize().height;
+            int h = satu ? ha + 12 + hb : Math.max(ha, hb);
+            if (pasang) {
+                a.setBounds(0, 0, wa, satu ? ha : h);
+                b.setBounds(satu ? 0 : wa + 16, satu ? ha + 12 : 0, wb, satu ? hb : h);
+            }
+            return new Dimension(100, h);
+        }
+
+        @Override
+        public Dimension preferredLayoutSize(java.awt.Container p) {
+            return atur(p, false);
+        }
+
+        @Override
+        public Dimension minimumLayoutSize(java.awt.Container p) {
+            return atur(p, false);
+        }
+
+        @Override
+        public void layoutContainer(java.awt.Container p) {
+            atur(p, true);
+        }
+
+        @Override
+        public void addLayoutComponent(String n, java.awt.Component c) {
+        }
+
+        @Override
+        public void removeLayoutComponent(java.awt.Component c) {
+        }
     }
 
     @Override
@@ -178,8 +248,15 @@ class DashboardPanel extends Halaman {
                                 : new Ui.Pill("Non-Anggota", Ui.Warna.ABU)}));
         mBlacklist.setRowCount(0);
         for (Anggota a : bl) {
-            mBlacklist.addRow(new Object[]{a.getId(), a.getNama()});
+            mBlacklist.addRow(new Object[]{new Ui.Pill(a.getId(), Ui.Warna.MERAH), a.getNama()});
         }
+        aman = terlambat.isEmpty();
+        garisAtas = aman ? Ui.HIJAU : Ui.MERAH;
+        isiTabel.removeAll();
+        isiTabel.add(aman ? kosong : Ui.kotakTabel(tTerlambat));
+        kartuPeringatan.isi = new Color(aman ? 0xE7F5ED : 0xFFF3D1);
+        kartuPeringatan.garis = aman ? Ui.HIJAU : new Color(0xD9A520);
+        teksPeringatan.setForeground(aman ? Ui.HIJAU : new Color(0x6B5200));
         populer.isi(ctx.laporan.bukuTerpopuler(5));
 
         ((javax.swing.text.JTextComponent) teksPeringatan).setText(terlambat.isEmpty()
@@ -245,36 +322,35 @@ class DashboardPanel extends Halaman {
 
         @Override
         public Dimension getPreferredSize() {
-            return new Dimension(200, 170);
+            return new Dimension(200, 168);
         }
 
         @Override
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = Ui.aa(g);
-            int w = getWidth() - 1, h = getHeight() - 14;
-            for (int i = 8; i >= 1; i--) {
-                g2.setColor(new Color(14, 26, 61, 3));
-                g2.fill(new RoundRectangle2D.Double(i, i + 6, w - 2 * i, h - i + 4, 22, 22));
+            int w = getWidth() - 1, h = getHeight() - 12;
+            for (int i = 6; i >= 1; i--) {
+                g2.setColor(new Color(14, 26, 61, 4));
+                g2.fill(new RoundRectangle2D.Double(i, i + 5, w - 2 * i, h - i + 3, 20, 20));
             }
             g2.setPaint(new GradientPaint(0, 0, a, w, h, b));
-            g2.fill(new RoundRectangle2D.Double(0, 0, w, h, 22, 22));
+            g2.fill(new RoundRectangle2D.Double(0, 0, w, h, 20, 20));
             g2.setColor(tinta);
+            Icons.draw(g2, ikon, w - 42, 18, 22, tinta);
             g2.setFont(Ui.fs(13));
-            g2.drawString(label, 24, 38);
-            g2.setFont(Ui.fh(44));
-            g2.drawString(nilai, 24, 92);
-            g2.setColor(Ui.alpha(tinta, 56));
-            g2.fill(new RoundRectangle2D.Double(w - 24 - 48, 22, 48, 48, 14, 14));
-            Icons.draw(g2, ikon, w - 24 - 36, 34, 24, tinta);
-            g2.setFont(Ui.fb(12));
             FontMetrics fm = g2.getFontMetrics();
-            int pw = fm.stringWidth(lencana) + 22;
-            g2.setColor(Ui.alpha(tinta, 56));
-            g2.fill(new RoundRectangle2D.Double(24, h - 46, pw, 26, 26, 26));
-            g2.setColor(tinta);
-            g2.drawString(lencana, 35, h - 46 + 17);
+            int pisah = label.lastIndexOf(' ');
+            boolean dua = fm.stringWidth(label) > w - 70;
+            g2.drawString(dua ? label.substring(0, pisah) : label, 20, 30);
+            if (dua) {
+                g2.drawString(label.substring(pisah + 1), 20, 46);
+            }
+            g2.setFont(Ui.fh(46));
+            g2.drawString(nilai, 20, 96);
+            g2.setFont(Ui.fb(13));
+            g2.drawString(lencana, 20, h - 30);
             g2.setFont(Ui.f(12));
-            g2.drawString(sub, 24 + pw + 12, h - 46 + 17);
+            g2.drawString(sub, 20, h - 12);
             g2.dispose();
         }
     }
@@ -291,7 +367,7 @@ class DashboardPanel extends Halaman {
 
         @Override
         public Dimension getPreferredSize() {
-            return new Dimension(100, Math.max(1, data.size()) * 62 + 6);
+            return new Dimension(100, Math.max(1, data.size()) * 42 + 4);
         }
 
         @Override
@@ -309,9 +385,8 @@ class DashboardPanel extends Halaman {
                 g2.drawString("Belum ada data peminjaman.", 0, 24);
             }
             long maks = data.stream().mapToLong(Map.Entry::getValue).max().orElse(1);
-            Color[] warna = {Ui.BLUE, Ui.TEAL, new Color(0x7A3FF2), new Color(0xD9482B), Ui.GOLD};
             for (int i = 0; i < data.size(); i++) {
-                int y = i * 62;
+                int y = i * 42;
                 Map.Entry<String, Long> e = data.get(i);
                 g2.setFont(Ui.fs(14));
                 g2.setColor(Ui.TEXT);
@@ -322,9 +397,9 @@ class DashboardPanel extends Halaman {
                 g2.setFont(Ui.fb(13));
                 g2.drawString(n, w - lebarN, y + 20);
                 g2.setColor(new Color(0xE7ECF5));
-                g2.fill(new RoundRectangle2D.Double(0, y + 32, w, 10, 10, 10));
-                g2.setColor(warna[i % warna.length]);
-                g2.fill(new RoundRectangle2D.Double(0, y + 32, Math.max(10, w * (e.getValue() / (double) maks)), 10, 10, 10));
+                g2.fill(new RoundRectangle2D.Double(0, y + 27, w, 8, 8, 8));
+                g2.setPaint(new GradientPaint(0, 0, Ui.BLUE, w, 0, Ui.VIOLET));
+                g2.fill(new RoundRectangle2D.Double(0, y + 27, Math.max(10, w * (e.getValue() / (double) maks)), 8, 8, 8));
             }
             g2.dispose();
         }

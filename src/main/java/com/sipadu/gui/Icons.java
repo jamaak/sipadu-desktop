@@ -157,6 +157,76 @@ final class Icons {
                 g.draw(a);
                 g.draw(new Line2D.Double(4, 21, 20, 21));
             }
+            case "open" -> {
+                Path2D p = new Path2D.Double();
+                p.moveTo(2, 5); p.curveTo(5, 3.5, 9, 3.5, 12, 6); p.curveTo(15, 3.5, 19, 3.5, 22, 5);
+                p.lineTo(22, 19); p.curveTo(19, 17.5, 15, 17.5, 12, 20); p.curveTo(9, 17.5, 5, 17.5, 2, 19);
+                p.closePath();
+                g.draw(p);
+                g.draw(new Line2D.Double(12, 6, 12, 20));
+            }
+            case "hadir" -> {
+                g.draw(new Ellipse2D.Double(5, 3, 8, 8));
+                Path2D p = new Path2D.Double();
+                p.moveTo(2, 21); p.curveTo(2, 13, 14, 13, 15, 18);
+                g.draw(p);
+                Path2D c = new Path2D.Double();
+                c.moveTo(15, 12); c.lineTo(17.5, 14.5); c.lineTo(22, 9.5);
+                g.draw(c);
+            }
+            case "lock" -> {
+                g.draw(new RoundRectangle2D.Double(5, 11, 14, 10, 3, 3));
+                g.draw(new Arc2D.Double(8, 3, 8, 9, 0, 180, Arc2D.OPEN));
+                g.draw(new Line2D.Double(8, 7.5, 8, 11));
+                g.draw(new Line2D.Double(16, 7.5, 16, 11));
+            }
+            case "arrow" -> {
+                g.draw(new Line2D.Double(4, 12, 20, 12));
+                Path2D a = new Path2D.Double();
+                a.moveTo(13, 5); a.lineTo(20, 12); a.lineTo(13, 19);
+                g.draw(a);
+            }
+            case "shield" -> {
+                Path2D p = new Path2D.Double();
+                p.moveTo(12, 2); p.lineTo(20, 5); p.lineTo(20, 11);
+                p.curveTo(20, 16.5, 16, 20.5, 12, 22); p.curveTo(8, 20.5, 4, 16.5, 4, 11); p.lineTo(4, 5);
+                p.closePath();
+                g.draw(p);
+                Path2D c = new Path2D.Double();
+                c.moveTo(9, 11.5); c.lineTo(11, 13.5); c.lineTo(15, 9.5);
+                g.draw(c);
+            }
+            case "clock" -> {
+                g.draw(new Ellipse2D.Double(2, 2, 20, 20));
+                g.draw(new Line2D.Double(12, 7, 12, 12));
+                g.draw(new Line2D.Double(12, 12, 16, 14));
+            }
+            case "books" -> {
+                g.draw(new RoundRectangle2D.Double(7, 3, 14, 14, 3, 3));
+                Path2D p = new Path2D.Double();
+                p.moveTo(3, 7); p.lineTo(3, 21); p.lineTo(17, 21);
+                g.draw(p);
+                g.draw(new Line2D.Double(11, 8, 17, 8));
+                g.draw(new Line2D.Double(11, 12, 17, 12));
+            }
+            case "info" -> {
+                g.draw(new Ellipse2D.Double(2, 2, 20, 20));
+                g.draw(new Line2D.Double(12, 11, 12, 16));
+                g.draw(new Line2D.Double(12, 8, 12, 8.01));
+            }
+            case "ban" -> {
+                g.draw(new Ellipse2D.Double(2, 2, 20, 20));
+                g.draw(new Line2D.Double(5, 5, 19, 19));
+            }
+            case "money" -> {
+                g.draw(new RoundRectangle2D.Double(2, 6, 20, 12, 3, 3));
+                g.draw(new Ellipse2D.Double(9.5, 9.5, 5, 5));
+            }
+            case "box" -> {
+                g.draw(new RoundRectangle2D.Double(3, 4, 18, 5, 2, 2));
+                g.draw(new RoundRectangle2D.Double(5, 9, 14, 11, 2, 2));
+                g.draw(new Line2D.Double(10, 13, 14, 13));
+            }
             default -> {
             }
         }

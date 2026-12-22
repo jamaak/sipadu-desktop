@@ -27,23 +27,31 @@ class PeminjamanPanel extends Halaman {
     private final DefaultTableModel model = Ui.model("Anggota / Buku", "Tanggal pinjam", "Jatuh tempo", "Status",
             "Denda", "Aksi");
     private final Ui.Tabel tabel = Ui.tabel(model);
-    private final javax.swing.JLabel periode = Ui.lbl(" ", Ui.f(13), Ui.MUTED);
     private final Ui.Card riwayat = new Ui.Card();
     private List<Peminjaman> tampil = new ArrayList<>();
 
     PeminjamanPanel(AppContext ctx) {
-        super(null, "Peminjaman & Pengembalian", "Kelola transaksi buku, pengembalian, dan riwayat peminjaman.", null);
+        super(null, "Peminjaman & Pengembalian", "Catat peminjaman baru dan proses pengembalian beserta perhitungan denda otomatis.", null);
         this.ctx = ctx;
+        ringkas("Peminjaman & Pengembalian", "Catat peminjaman baru dan proses pengembalian beserta perhitungan denda otomatis.");
+        tabel.ringan();
 
         Ui.Card form = new Ui.Card();
         form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
         form.add(Ui.kiri(Ui.lbl("Peminjaman Baru", Ui.fh(18), Ui.INK)));
-        form.add(Ui.kiri(Ui.labelForm("Anggota")));
-        cbAnggota.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
-        form.add(Ui.kiri(cbAnggota));
-        form.add(Ui.kiri(Ui.labelForm("Buku")));
-        cbBuku.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
-        form.add(Ui.kiri(cbBuku));
+        JPanel pilih = new JPanel(new GridLayout(1, 2, 14, 0));
+        pilih.setOpaque(false);
+        for (Object[] r : new Object[][]{{"Anggota", cbAnggota}, {"Buku", cbBuku}}) {
+            JPanel k = new JPanel(new java.awt.BorderLayout());
+            k.setOpaque(false);
+            k.add(Ui.labelForm((String) r[0]), java.awt.BorderLayout.NORTH);
+            Ui.Combo<?> cb = (Ui.Combo<?>) r[1];
+            cb.setPreferredSize(new Dimension(100, 44));
+            k.add(cb, java.awt.BorderLayout.CENTER);
+            pilih.add(k);
+        }
+        pilih.setMaximumSize(new Dimension(Integer.MAX_VALUE, 80));
+        form.add(Ui.kiri(pilih));
 
         JPanel tanggal = new JPanel(new GridLayout(1, 2, 14, 0));
         tanggal.setOpaque(false);
@@ -57,7 +65,7 @@ class PeminjamanPanel extends Halaman {
         t2.add(tglTempo, java.awt.BorderLayout.CENTER);
         tanggal.add(t1);
         tanggal.add(t2);
-        tanggal.setMaximumSize(new Dimension(Integer.MAX_VALUE, 90));
+        tanggal.setMaximumSize(new Dimension(Integer.MAX_VALUE, 80));
         form.add(Ui.kiri(tanggal));
         tglTempo.setEditable(false);
         tglTempo.setFocusable(false);
@@ -81,54 +89,59 @@ class PeminjamanPanel extends Halaman {
         hitungTempo();
 
         form.add(Ui.jarak(16));
-        Ui.Card info = new Ui.Card(new java.awt.Color(0xFFF3D1), new java.awt.Color(0xF2D58A));
-        info.setBorder(Ui.pad(12, 16, 20, 16));
-        info.setLayout(new java.awt.BorderLayout());
-        var teks = Ui.teks("Durasi peminjaman " + PeminjamanService.LAMA_PINJAM
-                + " hari. Stok berkurang saat peminjaman berhasil dan bertambah saat buku dikembalikan.");
-        teks.setForeground(new java.awt.Color(0x6B5200));
-        info.add(teks);
-        info.arc = 14;
-        form.add(Ui.kiri(info));
-        form.add(Ui.jarak(8));
         Ui.Btn pinjam = Ui.tombol("+ Pinjamkan Buku", Ui.K.PRIMARY);
         pinjam.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
         form.add(Ui.kiri(pinjam));
         pinjam.addActionListener(e -> pinjam());
 
-        Ui.Card aturan = new Ui.Card();
+        Ui.Card aturan = new Ui.Card() {
+            @Override
+            public Dimension getPreferredSize() {
+                return new Dimension(0, getWidth() > 0 && getWidth() < 300 ? 404 : 318);
+            }
+        };
         aturan.setLayout(new BoxLayout(aturan, BoxLayout.Y_AXIS));
         aturan.add(Ui.kiri(Ui.lbl("Ketentuan Peminjaman", Ui.fh(18), Ui.INK)));
-        String[] butir = {
-                "Maksimal " + Anggota.MAX_PINJAM + " buku aktif per anggota.",
-                "Denda " + Ui.rp(PeminjamanService.DENDA_PER_HARI) + " per hari keterlambatan.",
-                "Keterlambatan lebih dari " + PeminjamanService.BATAS_BLACKLIST
-                        + " hari menyebabkan blacklist otomatis.",
-                "Anggota berstatus blacklist atau memiliki buku terlambat tidak dapat meminjam.",
-                "Buku dengan stok habis tidak dapat dipinjam.",
-                "Buku yang sama tidak dapat dipinjam lagi sebelum pinjaman sebelumnya dikembalikan."};
-        for (String b : butir) {
-            aturan.add(Ui.jarak(12));
-            aturan.add(Ui.kiri(Ui.teks("•  " + b)));
+        aturan.add(Ui.jarak(4));
+        String[][] butir = {
+                {"ok", "Masa peminjaman " + PeminjamanService.LAMA_PINJAM + " hari sejak tanggal pinjam."},
+                {"ok", "Maksimal " + Anggota.MAX_PINJAM + " buku aktif per anggota."},
+                {"money", "Denda keterlambatan " + Ui.rp(PeminjamanService.DENDA_PER_HARI) + " per hari."},
+                {"ban", "Terlambat lebih dari " + PeminjamanService.BATAS_BLACKLIST + " hari otomatis blacklist."},
+                {"warn", "Anggota blacklist atau punya buku terlambat tidak dapat meminjam."},
+                {"box", "Stok habis tidak dapat dipinjam."},
+                {"swap", "Buku yang sama harus dikembalikan dulu sebelum dipinjam ulang."}};
+        for (String[] b : butir) {
+            javax.swing.JComponent t = Ui.teks(b[1]);
+            t.setFont(Ui.f(12.5f));
+            t.setBorder(new IkonTepi(b[0]));
+            aturan.add(Ui.jarak(6));
+            aturan.add(Ui.kiri(t));
         }
 
-        JPanel dua = new JPanel(new GridLayout(1, 2, 24, 0));
+        JPanel dua = new JPanel(new java.awt.GridBagLayout());
         dua.setOpaque(false);
-        dua.add(form);
-        dua.add(aturan);
+        java.awt.GridBagConstraints gc = new java.awt.GridBagConstraints();
+        gc.fill = java.awt.GridBagConstraints.BOTH;
+        gc.weighty = 1;
+        gc.weightx = 0.6;
+        form.setPreferredSize(new Dimension(0, form.getPreferredSize().height));
+        dua.add(form, gc);
+        gc.weightx = 0.4;
+        gc.insets = new java.awt.Insets(0, 18, 0, 0);
+        dua.add(aturan, gc);
         tambah(dua);
-        tambah(Ui.jarakKomponen(20));
+        tambah(Ui.jarakKomponen(10));
 
         riwayat.setLayout(new BoxLayout(riwayat, BoxLayout.Y_AXIS));
         riwayat.add(Ui.kiri(Ui.lbl("Riwayat Peminjaman", Ui.fh(18), Ui.INK)));
-        riwayat.add(Ui.jarak(4));
-        riwayat.add(Ui.kiri(periode));
         riwayat.add(Ui.jarak(14));
         riwayat.add(Ui.kiri(Ui.kotakTabel(tabel)));
-        int[] lebar = {330, 130, 130, 190, 110, 150};
+        int[] lebar = {220, 100, 100, 150, 80, 120};
         for (int i = 0; i < lebar.length; i++) {
             tabel.getColumnModel().getColumn(i).setPreferredWidth(lebar[i]);
         }
+        tabel.lebarResponsif(new int[]{0, 118, 100, 136, 78, 106}, new int[]{0, 90, 90, 126, 68, 106});
         Ui.padaAksi(tabel, 5, (baris, tombol) -> kembalikan(tampil.get(baris)));
         tambah(riwayat);
         selesai();
@@ -151,28 +164,32 @@ class PeminjamanPanel extends Halaman {
         cbAnggota.removeAllItems();
         cbAnggota.addItem("Pilih anggota");
         for (Anggota a : ctx.anggota.semua()) {
-            cbAnggota.addItem(a.getId() + " — " + a.getNama() + (a.isBlacklist() ? " (blacklist)" : ""));
+            cbAnggota.addItem(a.getId() + " — " + a.getNama() + (a.isBlacklist() ? " (Blacklist)" : " (Aktif)"));
         }
         cbBuku.removeAllItems();
         cbBuku.addItem("Pilih buku tersedia");
         for (Buku b : ctx.buku.semua()) {
             if (b.getStok() > 0) {
-                cbBuku.addItem(b.getId() + " — " + b.getJudul() + " • Stok " + b.getStok());
+                cbBuku.addItem(b.getId() + " — " + b.getJudul() + " (Stok " + b.getStok() + ")");
             }
         }
         pilihSama(cbAnggota, ta);
         pilihSama(cbBuku, tb);
 
-        periode.setText("Perhitungan keterlambatan per " + Ui.tgl(LocalDate.now()) + ".");
         tampil = new ArrayList<>(ctx.laporan.semuaPeminjaman());
         tampil.sort(Comparator.comparingInt(Peminjaman::getId).reversed());
         model.setRowCount(0);
         LocalDate hariIni = LocalDate.now();
         for (Peminjaman p : tampil) {
-            model.addRow(new Object[]{new Ui.Dua(p.getAnggota().getNama(), p.getBuku().getJudul()),
-                    p.getTglPinjam().format(Ui.TGL), p.getTglJatuhTempo().format(Ui.TGL),
-                    Ui.statusPill(p, hariIni), Ui.rp(PeminjamanService.estimasiDenda(p)),
-                    p.isAktif() ? Ui.Aksi.dari(new Ui.Act("Kembalikan", Ui.K.SOFT, true)) : Ui.Aksi.dari()});
+            boolean telat = p.isAktif() && p.isTerlambat(hariIni);
+            Ui.Pill status = !p.isAktif() ? new Ui.Pill("Dikembalikan", Ui.Warna.HIJAU)
+                    : telat ? new Ui.Pill("Terlambat " + p.hariTerlambat(hariIni) + " hari", Ui.Warna.MERAH)
+                    : new Ui.Pill("Dipinjam", Ui.Warna.BIRU, "clock");
+            model.addRow(new Object[]{new Ui.Dua(p.getAnggota().getNama() + " (" + p.getAnggota().getId() + ")",
+                    p.getBuku().getJudul()), p.getTglPinjam().format(Ui.TGL), p.getTglJatuhTempo().format(Ui.TGL),
+                    status, Ui.rp(PeminjamanService.estimasiDenda(p)),
+                    p.isAktif() ? Ui.Aksi.dari(new Ui.Act("Kembalikan",
+                            telat ? Ui.K.DANGER_SOLID : Ui.K.PRIMARY, true)) : Ui.Aksi.dari()});
         }
         riwayat.revalidate();
         riwayat.repaint();
@@ -230,12 +247,35 @@ class PeminjamanPanel extends Halaman {
                 if (p.getAnggota().isBlacklist()) {
                     pesan += "\n\nAnggota otomatis masuk daftar blacklist.";
                 }
-                Ui.info(this, "Pengembalian terlambat", pesan);
+                Ui.Card merah = new Ui.Card(new java.awt.Color(0xFDECEA), Ui.MERAH);
+                merah.arc = 14;
+                merah.setBorder(Ui.pad(12, 16, 16, 16));
+                merah.setLayout(new java.awt.BorderLayout());
+                merah.add(Ui.teks(pesan));
+                merah.setPreferredSize(new Dimension(420, p.getAnggota().isBlacklist() ? 100 : 60));
+                Ui.modal(this, "Pengembalian terlambat", merah, null, Ui.K.PRIMARY, null);
             } else {
                 Ui.toast(this, "Pengembalian tepat waktu. Tidak ada denda.", false);
             }
         } catch (IllegalArgumentException | IllegalStateException e) {
             Ui.toast(this, e.getMessage(), true);
+        }
+    }
+
+    /** Ikon kecil di tepi kiri teks ketentuan. */
+    private static final class IkonTepi extends javax.swing.border.EmptyBorder {
+        private final String ikon;
+
+        IkonTepi(String ikon) {
+            super(0, 22, 0, 0);
+            this.ikon = ikon;
+        }
+
+        @Override
+        public void paintBorder(java.awt.Component c, java.awt.Graphics g, int x, int y, int w, int h) {
+            java.awt.Graphics2D g2 = Ui.aa(g);
+            Icons.draw(g2, ikon, x, y + 2, 14, ikon.equals("ban") || ikon.equals("warn") ? Ui.MERAH : Ui.BLUE);
+            g2.dispose();
         }
     }
 }

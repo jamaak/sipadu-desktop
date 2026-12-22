@@ -1,7 +1,6 @@
 package com.sipadu.gui;
 
 import javax.swing.BorderFactory;
-import javax.swing.ImageIcon;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import java.awt.BorderLayout;
@@ -12,16 +11,9 @@ import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.GraphicsEnvironment;
-import java.awt.Image;
-import java.awt.RadialGradientPaint;
-import java.awt.Rectangle;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.awt.geom.Ellipse2D;
-import java.awt.geom.Point2D;
 import java.awt.geom.RoundRectangle2D;
-import java.net.URL;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -42,33 +34,17 @@ class Shell extends JPanel {
         this.ctx = ctx;
         this.keluar = keluar;
 
-        String label;
-        String layanan;
-        String profilNama;
-        String profilSub;
         switch (peran) {
             case PENGUNJUNG -> {
-                label = "PENGUNJUNG";
-                layanan = "SIPADU • LAYANAN PENGUNJUNG";
-                profilNama = "Pengunjung";
-                profilSub = "Masuk sebagai Tamu";
-                tambah("absensi", "Absensi Kunjungan", "cal", new AbsensiPanel(ctx));
-                tambah("katalog", "Katalog Buku", "book", new KatalogPanel(ctx));
+                tambah("absensi", "Absensi Kunjungan", "hadir", new AbsensiPanel(ctx));
+                tambah("katalog", "Katalog Buku", "open", new KatalogPanel(ctx));
             }
             case ADMIN -> {
-                label = "ADMINISTRATOR";
-                layanan = "SIPADU • LAYANAN ADMIN";
-                profilNama = "Admin";
-                profilSub = "Administrator";
-                tambah("buku", "Manajemen Buku", "book", new BukuPanel(ctx));
-                tambah("anggota", "Keanggotaan", "group", new AnggotaPanel(ctx));
+                tambah("buku", "Manajemen Buku", "books", new BukuPanel(ctx));
+                tambah("anggota", "Keanggotaan", "idcard", new AnggotaPanel(ctx));
                 tambah("pinjam", "Peminjaman & Pengembalian", "swap", new PeminjamanPanel(ctx));
             }
             default -> {
-                label = "KEPALA OPERASIONAL";
-                layanan = null;
-                profilNama = "Kepala Operasional";
-                profilSub = "Monitoring Eksekutif";
                 dataPeminjam = new DataPeminjamPanel(ctx);
                 tambah("dashboard", "Dashboard Pelaporan", "dash",
                         new DashboardPanel(ctx, () -> tampil("data")));
@@ -77,7 +53,7 @@ class Shell extends JPanel {
         }
 
         JPanel kanan = new JPanel(new BorderLayout());
-        kanan.add(buatHeader(layanan, profilNama, profilSub, peran == Peran.KEPALA), BorderLayout.NORTH);
+        kanan.add(buatHeader(peran), BorderLayout.NORTH);
         konten.setOpaque(false);
         for (Map.Entry<String, JComponent> e : halaman.entrySet()) {
             konten.add(e.getValue(), e.getKey());
@@ -85,7 +61,7 @@ class Shell extends JPanel {
         kanan.add(konten, BorderLayout.CENTER);
 
         setLayout(new BorderLayout());
-        add(new Sidebar(label), BorderLayout.WEST);
+        add(new Sidebar(), BorderLayout.WEST);
         add(kanan, BorderLayout.CENTER);
 
         tampil(halaman.keySet().iterator().next());
@@ -105,97 +81,89 @@ class Shell extends JPanel {
         for (Menu m : menu) {
             m.aktif = m.kunci.equals(kunci);
             m.repaint();
+            if (m.aktif) {
+                judulHalaman = m.teks;
+                ikonHalaman = m.ikon;
+            }
+        }
+        if (header != null) {
+            header.repaint();
         }
     }
 
+    private String judulHalaman = "";
+    private String ikonHalaman = "";
+    private JPanel header;
+
     // ---------------------------------------------------------------- header
-    private JPanel buatHeader(String layanan, String nama, String sub, boolean denganCari) {
-        JPanel h = new JPanel(new BorderLayout(20, 0)) {
+    private JPanel buatHeader(Peran peran) {
+        header = new JPanel(new BorderLayout(20, 0)) {
             @Override
             protected void paintComponent(Graphics g) {
-                g.setColor(Color.WHITE);
-                g.fillRect(0, 0, getWidth(), getHeight());
-                g.setColor(new Color(14, 26, 61, 20));
-                g.fillRect(0, getHeight() - 1, getWidth(), 1);
+                Graphics2D g2 = Ui.aa(g);
+                int w = getWidth(), h = getHeight();
+                g2.setColor(Color.WHITE);
+                g2.fillRect(0, 0, w, h);
+                g2.setColor(Ui.LINE);
+                g2.fillRect(0, h - 1, w, 1);
+                Icons.draw(g2, ikonHalaman, 24, (h - 20) / 2.0, 20, Ui.BLUE);
+                g2.setFont(Ui.fh(16));
+                g2.setColor(Ui.INK);
+                g2.drawString(judulHalaman, 52, h / 2 + 6);
+
+                boolean kios = judulHalaman.startsWith("Absensi");
+                String t = kios ? "Kios Pintu Masuk" : judulHalaman.startsWith("Katalog") ? "Koleksi Aktif" : peran == Peran.ADMIN ? "Admin Operasional" : peran.label;
+                Color tinta = kios ? Ui.HIJAU : Ui.BLUE;
+                g2.setFont(Ui.fs(12));
+                int lebar = g2.getFontMetrics().stringWidth(t) + 42, x = w - 24 - lebar, y = (h - 26) / 2;
+                g2.setColor(kios ? new Color(0xE8F5EE) : new Color(0xEEEDFD));
+                g2.fillRoundRect(x, y, lebar, 26, 26, 26);
+                Icons.draw(g2, kios ? "ok" : peran == Peran.ADMIN ? "shield" : "open", x + 11, y + 6, 14, tinta);
+                g2.setColor(tinta);
+                g2.drawString(t, x + 31, y + 17);
+                g2.dispose();
             }
         };
-        h.setOpaque(false);
-        h.setPreferredSize(new Dimension(100, 66));
-        h.setBorder(BorderFactory.createEmptyBorder(0, 32, 0, 32));
-
-        JPanel kiri = new JPanel(new java.awt.GridBagLayout());
-        kiri.setOpaque(false);
-        if (denganCari) {
-            Ui.Field cari = Ui.kolomIsi("Cari nomor sirkulasi, buku, atau peminjam...");
-            cari.setPreferredSize(new Dimension(380, 40));
+        header.setPreferredSize(new Dimension(100, 66));
+        if (peran == Peran.KEPALA) {
+            header.setLayout(new java.awt.GridBagLayout());
+            Ui.Field cari = Ui.kolomIsi("Cari sirkulasi, buku, atau peminjam...");
+            cari.setPreferredSize(new Dimension(300, 40));
             cari.addActionListener(e -> {
                 dataPeminjam.cari(cari.getText());
                 tampil("data");
             });
-            kiri.add(cari);
-        } else {
-            kiri.add(Ui.lbl(layanan, Ui.fs(11), Ui.MUTED));
+            header.add(cari);
         }
-
-        JPanel profil = new JPanel(new BorderLayout(12, 0));
-        profil.setOpaque(false);
-        JPanel t = new JPanel();
-        t.setLayout(new javax.swing.BoxLayout(t, javax.swing.BoxLayout.Y_AXIS));
-        t.setOpaque(false);
-        JPanel bungkus = new JPanel(new java.awt.GridBagLayout());
-        bungkus.setOpaque(false);
-        javax.swing.JLabel n = Ui.lbl(nama, Ui.fs(14), Ui.TEXT);
-        javax.swing.JLabel s = Ui.lbl(sub, Ui.f(12), Ui.MUTED);
-        n.setAlignmentX(1f);
-        s.setAlignmentX(1f);
-        t.add(n);
-        t.add(s);
-        bungkus.add(t);
-        JComponent avatar = new JComponent() {
-            @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = Ui.aa(g);
-                g2.setColor(Ui.SOFT_BLUE);
-                g2.fill(new Ellipse2D.Double(0, 0, 40, 40));
-                Icons.draw(g2, "user", 10, 10, 20, new Color(0x1E4FD8));
-                g2.dispose();
-            }
-        };
-        avatar.setPreferredSize(new Dimension(40, 40));
-        JPanel av = new JPanel(new java.awt.GridBagLayout());
-        av.setOpaque(false);
-        av.add(avatar);
-        profil.add(bungkus, BorderLayout.CENTER);
-        profil.add(av, BorderLayout.EAST);
-
-        h.add(kiri, BorderLayout.WEST);
-        h.add(profil, BorderLayout.EAST);
-        return h;
+        return header;
     }
 
     // ---------------------------------------------------------------- sidebar
     private final class Sidebar extends JPanel {
-        Sidebar(String label) {
+        Sidebar() {
             setLayout(new BorderLayout());
             setPreferredSize(new Dimension(272, 100));
             setOpaque(false);
 
             JPanel atas = Ui.kolom();
-            atas.setBorder(BorderFactory.createEmptyBorder(24, 16, 0, 16));
+            atas.setBorder(BorderFactory.createEmptyBorder(22, 18, 0, 18));
             atas.add(Ui.kiri(logo()));
-            atas.add(Ui.jarak(26));
-            javax.swing.JLabel l = Ui.lbl(label, Ui.fs(11), Ui.SIDE_LABEL);
-            l.setBorder(BorderFactory.createEmptyBorder(0, 12, 8, 0));
-            atas.add(Ui.kiri(l));
+            atas.add(Ui.jarak(30));
             for (Menu m : menu) {
                 atas.add(Ui.kiri(m));
-                atas.add(Ui.jarak(4));
+                atas.add(Ui.jarak(6));
             }
 
             Menu logout = new Menu("logout", "Logout", "logout");
             logout.klik = keluar;
             JPanel bawah = Ui.kolom();
-            bawah.setBorder(BorderFactory.createEmptyBorder(0, 16, 24, 16));
+            bawah.setBorder(BorderFactory.createEmptyBorder(0, 18, 20, 18));
+            JPanel garis = new JPanel();
+            garis.setBackground(new Color(0x1E2B55));
+            garis.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
+            garis.setPreferredSize(new Dimension(10, 1));
+            bawah.add(Ui.kiri(garis));
+            bawah.add(Ui.jarak(14));
             bawah.add(Ui.kiri(logout));
 
             add(atas, BorderLayout.NORTH);
@@ -203,40 +171,26 @@ class Shell extends JPanel {
         }
 
         private JComponent logo() {
-            JPanel p = new JPanel(new BorderLayout(12, 0));
-            p.setOpaque(false);
-            p.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 0));
-            JComponent ikon = new JComponent() {
-                final Image img = muat();
-
-                Image muat() {
-                    URL u = Ui.class.getResource("icon.png");
-                    return u == null ? null : new ImageIcon(u).getImage();
-                }
-
+            JComponent p = new JComponent() {
                 @Override
                 protected void paintComponent(Graphics g) {
                     Graphics2D g2 = Ui.aa(g);
-                    g2.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
-                            java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-                    g2.setColor(new Color(242, 176, 30, 40));
-                    g2.fill(new RoundRectangle2D.Double(0, 0, 44, 44, 16, 16));
-                    g2.setColor(new Color(242, 176, 30, 150));
-                    g2.setStroke(new java.awt.BasicStroke(3f));
-                    g2.draw(new RoundRectangle2D.Double(3, 3, 38, 38, 12, 12));
-                    g2.setClip(new RoundRectangle2D.Double(4, 4, 36, 36, 11, 11));
-                    if (img != null) {
-                        g2.drawImage(img, 4, 4, 36, 36, null);
-                    }
+                    g2.setColor(new Color(0x1B2A55));
+                    g2.fillRoundRect(3, 6, 36, 36, 14, 14);
+                    Icons.draw(g2, "open", 11, 14, 20, Color.WHITE);
+                    g2.setColor(Ui.GOLD);
+                    g2.fillRoundRect(32, 2, 4, 8, 2, 2);
+                    g2.setColor(Color.WHITE);
+                    g2.setFont(Ui.fh(19));
+                    g2.drawString("SIPADU", 47, 23);
+                    g2.setColor(new Color(0x9AA6CC));
+                    g2.setFont(Ui.f(12));
+                    g2.drawString("Perpustakaan Terpadu", 47, 40);
                     g2.dispose();
                 }
             };
-            ikon.setPreferredSize(new Dimension(44, 44));
-            JPanel t = Ui.kolom();
-            t.add(Ui.lbl("SIPADU", Ui.fh(19), Color.WHITE));
-            t.add(Ui.lbl("Perpustakaan Terpadu", Ui.f(11), new Color(0x8A9BE0)));
-            p.add(ikon, BorderLayout.WEST);
-            p.add(t, BorderLayout.CENTER);
+            p.setPreferredSize(new Dimension(228, 46));
+            p.setMaximumSize(new Dimension(228, 46));
             return p;
         }
 
@@ -245,9 +199,6 @@ class Shell extends JPanel {
             Graphics2D g2 = Ui.aa(g);
             g2.setColor(Ui.INK);
             g2.fillRect(0, 0, getWidth(), getHeight());
-            g2.setPaint(new RadialGradientPaint(new Point2D.Double(0, 0), 260f, new float[]{0f, 1f},
-                    new Color[]{new Color(242, 176, 30, 56), new Color(242, 176, 30, 0)}));
-            g2.fillRect(0, 0, getWidth(), 260);
             g2.dispose();
         }
     }
@@ -291,12 +242,12 @@ class Shell extends JPanel {
 
         @Override
         public Dimension getPreferredSize() {
-            return new Dimension(240, 46);
+            return new Dimension(236, 50);
         }
 
         @Override
         public Dimension getMaximumSize() {
-            return new Dimension(Integer.MAX_VALUE, 46);
+            return new Dimension(Integer.MAX_VALUE, 50);
         }
 
         @Override
@@ -305,23 +256,21 @@ class Shell extends JPanel {
             int w = getWidth(), h = getHeight();
             Color tinta;
             if (aktif) {
-                g2.setColor(new Color(242, 176, 30, 60));
-                g2.fill(new RoundRectangle2D.Double(0, 4, w, h - 2, 14, 14));
                 g2.setColor(Ui.GOLD);
-                g2.fill(new RoundRectangle2D.Double(0, 0, w, h - 4, 12, 12));
+                g2.fillRoundRect(0, 0, w, h - 4, 14, 14);
                 tinta = Ui.INK;
             } else {
                 if (hover) {
-                    g2.setColor(new Color(255, 255, 255, 26));
-                    g2.fill(new RoundRectangle2D.Double(0, 0, w, h - 4, 12, 12));
+                    g2.setColor(new Color(0x1B2A55));
+                    g2.fillRoundRect(0, 0, w, h - 4, 14, 14);
                 }
-                tinta = hover ? Color.WHITE : Ui.SIDE_TEXT;
+                tinta = klik != null && !hover ? new Color(0x9AA6CC) : Color.WHITE;
             }
             Icons.draw(g2, ikon, 14, (h - 4 - 20) / 2.0, 20, tinta);
             g2.setFont(Ui.fs(13.5f));
             g2.setColor(tinta);
             FontMetrics fm = g2.getFontMetrics();
-            g2.drawString(teks, 44, (h - 4 + fm.getAscent() - fm.getDescent()) / 2f);
+            g2.drawString(teks, 42, (h - 4 + fm.getAscent() - fm.getDescent()) / 2f);
             g2.dispose();
         }
     }

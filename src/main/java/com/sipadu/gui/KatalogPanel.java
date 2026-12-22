@@ -10,13 +10,10 @@ import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.FontMetrics;
-import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.awt.LayoutManager;
-import java.awt.geom.Ellipse2D;
-import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,22 +21,46 @@ import java.util.List;
 class KatalogPanel extends Halaman {
     private final AppContext ctx;
     private final Ui.Combo<String> jenis = Ui.pilihan("Judul", "Penulis", "Kategori");
-    private final Ui.Field kata = Ui.kolomIsi("Ketik kata kunci...");
-    private final javax.swing.JLabel info = Ui.lbl(" ", Ui.f(13), Ui.MUTED);
+    private final Ui.Field kata = Ui.kolomIsi("Masukkan kata kunci buku...");
+    private final javax.swing.JLabel info = Ui.lbl(" ", Ui.fs(12), Ui.INK);
     private final JPanel grid = new JPanel(new GridKartu());
 
-    private static final Color[][] SAMPUL = {
-            {new Color(0x2347D6), new Color(0x5B8DEF)}, {new Color(0x0F8B8D), new Color(0x22C3A6)},
-            {new Color(0x6B2FE0), new Color(0xB26BFF)}, {new Color(0xD9341A), new Color(0xFF8A3D)},
-            {new Color(0x14206B), new Color(0x3B4CCA)}, {new Color(0xF2B01E), new Color(0xFFD36B)}};
+    private static final int[] SAMPUL = {0x2347D6, 0x0E1A3D, 0x0F8B8D, 0x5B3FE0, 0x0B6B3A, 0xF2B01E, 0x1B2A55,
+            0xB42318};
 
     KatalogPanel(AppContext ctx) {
-        super(null, "Katalog Buku", "Cari koleksi perpustakaan berdasarkan judul, penulis, atau kategori.", null);
+        super(null, "Katalog Buku", "Cari koleksi berdasarkan judul, penulis, atau kategori dan pantau stoknya.", null);
         this.ctx = ctx;
 
         Ui.Btn cari = Ui.tombol("Cari", Ui.K.PRIMARY);
+        cari.ikon = "search";
         Ui.Btn semua = Ui.tombol("Tampilkan Semua", Ui.K.GHOST);
-        Ui.Card filter = Ui.kartuFilter(jenis, kata, cari, semua);
+        // kata kunci mengisi sisa lebar agar tetap terbaca di jendela 1000 px
+        Ui.Card filter = new Ui.Card();
+        filter.setLayout(new BorderLayout(10, 0));
+        jenis.setPreferredSize(new java.awt.Dimension(130, 46));
+        jenis.getAccessibleContext().setAccessibleName("Cari berdasarkan");
+        kata.getAccessibleContext().setAccessibleName("Kata kunci");
+        JPanel tombol = new JPanel(new java.awt.GridBagLayout());
+        tombol.setOpaque(false);
+        tombol.add(cari);
+        java.awt.GridBagConstraints g = new java.awt.GridBagConstraints();
+        g.insets = new java.awt.Insets(0, 8, 0, 0);
+        tombol.add(semua, g);
+        JPanel kiri = Ui.kolom();
+        kiri.add(Ui.kiri(Ui.lbl("Cari berdasarkan", Ui.fs(12), Ui.MUTED)));
+        kiri.add(Ui.jarak(8));
+        kiri.add(Ui.kiri(jenis));
+        JPanel tengah = Ui.kolom();
+        tengah.add(Ui.kiri(Ui.lbl("Kata kunci", Ui.fs(12), Ui.MUTED)));
+        tengah.add(Ui.jarak(8));
+        tengah.add(Ui.kiri(kata));
+        jenis.setMaximumSize(new java.awt.Dimension(130, 46));
+        kata.setMaximumSize(new java.awt.Dimension(Integer.MAX_VALUE, 46));
+        tombol.setBorder(javax.swing.BorderFactory.createEmptyBorder(22, 0, 0, 0));
+        filter.add(kiri, BorderLayout.WEST);
+        filter.add(tengah, BorderLayout.CENTER);
+        filter.add(tombol, BorderLayout.EAST);
         cari.addActionListener(e -> refresh());
         kata.addActionListener(e -> refresh());
         semua.addActionListener(e -> {
@@ -50,7 +71,7 @@ class KatalogPanel extends Halaman {
 
         grid.setOpaque(false);
         tambah(filter);
-        info.setBorder(javax.swing.BorderFactory.createEmptyBorder(14, 4, 14, 0));
+        info.setBorder(javax.swing.BorderFactory.createEmptyBorder(18, 0, 14, 0));
         tambah(info);
         tambah(grid);
         selesai();
@@ -80,7 +101,7 @@ class KatalogPanel extends Halaman {
 
     /** Grid responsif: jumlah kolom menyesuaikan lebar jendela. */
     private static final class GridKartu implements LayoutManager {
-        private static final int MIN = 250, GAP = 20, TINGGI = 262;
+        private static final int MIN = 215, GAP = 16, TINGGI = 298;
 
         private int kolom(Container c) {
             int w = c.getWidth() > 0 ? c.getWidth() : 1000;
@@ -139,80 +160,62 @@ class KatalogPanel extends Halaman {
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = Ui.aa(g);
             int w = getWidth() - 1, h = getHeight() - 1;
-            RoundRectangle2D bentuk = new RoundRectangle2D.Double(0, 0, w, h - 8, 20, 20);
-            for (int i = 5; i >= 1; i--) {
-                g2.setColor(new Color(14, 26, 61, 3));
-                g2.fill(new RoundRectangle2D.Double(i, i + 3, w - 2 * i, h - 8 - i + 2, 20, 20));
-            }
             g2.setColor(Color.WHITE);
-            g2.fill(bentuk);
-            // sampul berwarna
-            Graphics2D c = (Graphics2D) g2.create();
-            c.clip(bentuk);
-            Color[] warna = SAMPUL[urut % SAMPUL.length];
-            boolean kuning = urut % SAMPUL.length == 5;
-            c.setPaint(new GradientPaint(0, 0, warna[0], w, 120, warna[1]));
-            c.fillRect(0, 0, w + 1, 120);
-            c.setColor(new Color(0, 0, 0, 51));
-            c.fillRect(0, 0, 14, 120);
-            c.setColor(new Color(255, 255, 255, 36));
-            c.fillRect(14, 0, 2, 120);
-            c.setColor(new Color(255, 255, 255, 41));
-            c.fill(new Ellipse2D.Double(w - 116, 76, 150, 150));
-            Path2D pita = new Path2D.Double();
-            pita.moveTo(w - 29, 0);
-            pita.lineTo(w - 18, 0);
-            pita.lineTo(w - 18, 50);
-            pita.lineTo(w - 23.5, 39);
-            pita.lineTo(w - 29, 50);
-            pita.closePath();
-            c.setColor(kuning ? Ui.INK : Ui.GOLD);
-            c.fill(pita);
-            c.setColor(kuning ? Ui.INK : Color.WHITE);
-            c.setFont(Ui.fh(16));
-            FontMetrics fm = c.getFontMetrics();
-            List<String> baris = bungkus(buku.getJudul(), fm, w - 66, 3);
-            int y = 120 - 14 - (baris.size() - 1) * 20;
+            g2.fill(new RoundRectangle2D.Double(0, 0, w, h, 24, 24));
+            g2.setColor(Ui.LINE);
+            g2.draw(new RoundRectangle2D.Double(0.5, 0.5, w - 1, h - 1, 24, 24));
+            // sampul
+            int warna = SAMPUL[urut % SAMPUL.length];
+            boolean terang = warna == 0xF2B01E || warna == 0x0F8B8D;
+            g2.setColor(new Color(warna));
+            g2.fillRoundRect(14, 14, w - 28, 128, 18, 18);
+            g2.setColor(terang ? Ui.INK : Ui.GOLD);
+            g2.fillRoundRect(w - 36, 12, 7, 24, 4, 4);
+            g2.setColor(terang ? Ui.INK : Color.WHITE);
+            g2.setFont(Ui.fs(11));
+            g2.drawString(buku.getId(), 28, 40);
+            g2.setFont(Ui.fh(15));
+            List<String> baris = bungkus(buku.getJudul(), g2.getFontMetrics(), w - 56, 3);
+            int y = 128 - (baris.size() - 1) * 20;
             for (String s : baris) {
-                c.drawString(s, 28, y);
+                g2.drawString(s, 28, y);
                 y += 20;
             }
-            c.dispose();
-            // isi
-            g2.setColor(Ui.TEXT);
-            g2.setFont(Ui.fs(14));
-            g2.drawString(Ui.potong(buku.getPenulis(), g2.getFontMetrics(), w - 32), 16, 120 + 28);
+            // judul & penulis
+            g2.setColor(Ui.INK);
+            List<String> judul = bungkus(buku.getJudul(), g2.getFontMetrics(), w - 28, 2);
+            y = 170;
+            for (String s : judul) {
+                g2.drawString(s, 14, y);
+                y += 19;
+            }
             g2.setColor(Ui.MUTED);
             g2.setFont(Ui.f(12));
-            g2.drawString(buku.getId(), 16, 120 + 46);
-            // pil kategori & stok
-            int by = h - 8 - 42;
-            g2.setFont(Ui.fs(12));
-            FontMetrics f2 = g2.getFontMetrics();
-            String kat = Ui.potong(buku.getKategori(), f2, w / 2 - 30);
-            int kw = f2.stringWidth(kat) + 20;
-            g2.setColor(Ui.SOFT_BLUE);
-            g2.fill(new RoundRectangle2D.Double(16, by, kw, 24, 24, 24));
-            g2.setColor(new Color(0xD2E3FC));
-            g2.draw(new RoundRectangle2D.Double(16.5, by + 0.5, kw - 1, 23, 24, 24));
-            g2.setColor(new Color(0x1E4FD8));
-            g2.drawString(kat, 26, by + 16);
+            g2.drawString(Ui.potong(buku.getPenulis(), g2.getFontMetrics(), w - 28), 14, y + 2);
 
+            // pil kategori & stok; ditumpuk bila kartu sempit
             int stok = buku.getStok();
-            String st = stok <= 0 ? "Stok 0 · Habis" : "Stok " + stok + " · " + (stok <= 2 ? "Terbatas" : "Tersedia");
-            Color bg = stok <= 0 ? new Color(0xFEF2F2) : stok <= 2 ? new Color(0xFFF8E1) : new Color(0xECFDF5);
-            Color bd = stok <= 0 ? new Color(0xFECACA) : stok <= 2 ? new Color(0xFFE082) : new Color(0xA7F3D0);
-            Color tx = stok <= 0 ? new Color(0x991B1B) : stok <= 2 ? new Color(0x8F6B00) : new Color(0x065F46);
-            int sw = f2.stringWidth(st) + 20;
-            int sx = w - 16 - sw;
-            g2.setColor(bg);
-            g2.fill(new RoundRectangle2D.Double(sx, by, sw, 24, 24, 24));
-            g2.setColor(bd);
-            g2.draw(new RoundRectangle2D.Double(sx + 0.5, by + 0.5, sw - 1, 23, 24, 24));
-            g2.setColor(tx);
-            g2.drawString(st, sx + 10, by + 16);
+            String st = stok <= 0 ? "Habis, stok 0" : (stok <= 2 ? "Terbatas" : "Tersedia") + ", stok " + stok;
+            Color bg = new Color(stok <= 0 ? 0xFDECEA : stok <= 2 ? 0xFFF0D6 : 0xE8F5EE);
+            Color tx = new Color(stok <= 0 ? 0xB42318 : stok <= 2 ? 0x7A5200 : 0x0B6B3A);
+            g2.setFont(Ui.fs(11));
+            FontMetrics fm = g2.getFontMetrics();
+            String kat = Ui.potong(buku.getKategori(), fm, w - 48);
+            int kw = fm.stringWidth(kat) + 18, sw = fm.stringWidth(st) + 32;
+            boolean muat = kw + sw + 36 <= w;
+            int sy = h - 34, ky = muat ? sy : sy - 26;
+            int sx = muat ? w - 14 - sw : 14;
             g2.setColor(Ui.LINE);
-            g2.draw(new RoundRectangle2D.Double(0.5, 0.5, w - 1, h - 9, 20, 20));
+            g2.fillRect(14, ky - 10, w - 28, 1);
+            g2.setColor(new Color(0xEEEDFD));
+            g2.fillRoundRect(14, ky, kw, 22, 22, 22);
+            g2.setColor(Ui.BLUE);
+            g2.drawString(kat, 23, ky + 15);
+            g2.setColor(bg);
+            g2.fillRoundRect(sx, sy, sw, 22, 22, 22);
+            Icons.draw(g2, stok <= 0 ? "err" : stok <= 2 ? "clock" : "ok", sx + 8, sy + 5, 12, tx);
+            g2.setColor(tx);
+            g2.drawString(st, sx + 24, sy + 15);
             g2.dispose();
         }
 

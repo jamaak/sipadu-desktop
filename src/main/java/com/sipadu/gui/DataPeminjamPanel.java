@@ -41,11 +41,11 @@ class DataPeminjamPanel extends Halaman {
             "Keterlambatan", "Denda");
     private final Ui.Tabel tabel = Ui.tabel(model);
     private final Kecil cTerlambat = new Kecil("Total Terlambat", "Orang", "Membutuhkan tindakan teguran/denda",
-            new Color(0xFFF1CC), Ui.GOLD);
+            "warn", Ui.MERAH);
     private final Kecil cHariIni = new Kecil("Jatuh Tempo Hari Ini", "Buku", "Batas akhir 23:59",
-            new Color(0xD9F5EA), Ui.TEAL);
+            "cal", new Color(0x7A5200));
     private final Kecil cAktif = new Kecil("Sedang Dipinjam", "Buku", "Total sirkulasi aktif seluruh unit",
-            new Color(0xE2E8FF), Ui.BLUE);
+            "book", Ui.BLUE);
     private final javax.swing.JLabel info = Ui.lbl(" ", Ui.f(13), Ui.MUTED);
     private final JPanel kotakPeringatan = new JPanel(new BorderLayout());
     private final Ui.Card daftar = new Ui.Card();
@@ -59,33 +59,30 @@ class DataPeminjamPanel extends Halaman {
         ((Ui.Btn) aksiKanan).addActionListener(e -> ekspor());
 
         kotakPeringatan.setOpaque(false);
-        tambah(kotakPeringatan);
+        ringkas("Data Peminjam", "Kelola peminjaman buku, status pengembalian, dan penanganan keterlambatan anggota.");
 
-        JPanel tiga = new JPanel(new GridLayout(1, 3, 24, 0));
+        JPanel tiga = new JPanel(new GridLayout(1, 3, 16, 0));
         tiga.setOpaque(false);
         tiga.add(cTerlambat);
         tiga.add(cHariIni);
         tiga.add(cAktif);
         tambah(tiga);
-        tambah(Ui.jarakKomponen(24));
+        tambah(Ui.jarakKomponen(12));
 
-        Ui.Card filter = new Ui.Card();
-        filter.setLayout(new BorderLayout(14, 0));
-        filter.setBorder(Ui.pad(16, 18, 24, 18));
+        JPanel filter = new Ui.Baris(new BorderLayout(8, 8));
+        filter.setOpaque(false);
         filter.add(cari, BorderLayout.CENTER);
-        JPanel kanan = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        JPanel kanan = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         kanan.setOpaque(false);
-        cbKategori.setPreferredSize(new Dimension(190, 46));
-        cbStatus.setPreferredSize(new Dimension(200, 46));
-        cbPeriode.setPreferredSize(new Dimension(170, 46));
+        cbKategori.setPreferredSize(new Dimension(176, 40));
+        cbStatus.setPreferredSize(new Dimension(176, 40));
+        cbPeriode.setPreferredSize(new Dimension(176, 40));
         Ui.Btn reset = Ui.tombol("Reset", Ui.K.GHOST);
         kanan.add(cbStatus);
         kanan.add(cbPeriode);
         kanan.add(cbKategori);
         kanan.add(reset);
         filter.add(kanan, BorderLayout.EAST);
-        tambah(filter);
-        tambah(Ui.jarakKomponen(24));
 
         cari.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
             @Override
@@ -117,15 +114,41 @@ class DataPeminjamPanel extends Halaman {
         });
 
         daftar.setLayout(new BoxLayout(daftar, BoxLayout.Y_AXIS));
-        daftar.add(Ui.kiri(Ui.judulKartu("Daftar Peminjaman", null)));
-        daftar.add(Ui.kiri(info));
+        daftar.add(Ui.kiri(Ui.judulKartu("Daftar Peminjaman", info)));
+        daftar.add(Ui.kiri(filter));
         daftar.add(Ui.jarak(12));
         daftar.add(Ui.kiri(Ui.kotakTabel(tabel)));
         int[] lebar = {200, 250, 135, 135, 190, 140, 100};
         for (int i = 0; i < lebar.length; i++) {
             tabel.getColumnModel().getColumn(i).setPreferredWidth(lebar[i]);
         }
+        tabel.ringan();
         tambah(daftar);
+        tambah(Ui.jarakKomponen(12));
+        tambah(kotakPeringatan);
+        Runnable atur = () -> {
+            boolean sempit = getWidth() > 0 && getWidth() < 900;
+            tabel.padat = sempit;
+            daftar.setBorder(Ui.pad(16, sempit ? 10 : 20, 24, sempit ? 10 : 20));
+            filter.remove(cari);
+            filter.remove(kanan);
+            kanan.setBorder(BorderFactory.createEmptyBorder(0, sempit ? -8 : 0, 0, -8));
+            filter.add(cari, sempit ? BorderLayout.NORTH : BorderLayout.CENTER);
+            filter.add(kanan, sempit ? BorderLayout.CENTER : BorderLayout.EAST);
+            int[] l = sempit ? new int[]{90, 118, 72, 72, 112, 88, 58} : new int[]{150, 210, 95, 95, 130, 110, 80};
+            for (int i = 0; i < l.length; i++) {
+                tabel.getColumnModel().getColumn(i).setPreferredWidth(l[i]);
+            }
+            tabel.getColumnModel().getColumn(5).setHeaderValue(sempit ? "Keterlam-<br>batan" : "Keterlambatan");
+            filter.revalidate();
+        };
+        atur.run();
+        addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) {
+                atur.run();
+            }
+        });
         selesai();
         refresh();
     }
@@ -160,7 +183,7 @@ class DataPeminjamPanel extends Halaman {
         if (!terlambat.isEmpty()) {
             Ui.Card p = new Ui.Card(new Color(0xFFF3D1), new Color(0xF2D58A));
             p.setLayout(new BorderLayout(14, 0));
-            p.setBorder(Ui.pad(16, 20, 24, 20));
+            p.setBorder(Ui.pad(12, 20, 20, 20));
             JPanel t = Ui.kolom();
             t.add(Ui.kiri(Ui.lbl("Peringatan Keterlambatan Sirkulasi", Ui.fh(16), new Color(0x6B5200))));
             t.add(Ui.jarak(4));
@@ -170,7 +193,7 @@ class DataPeminjamPanel extends Halaman {
             t.add(Ui.kiri(isi));
             p.add(t, BorderLayout.CENTER);
             kotakPeringatan.add(p);
-            kotakPeringatan.setBorder(BorderFactory.createEmptyBorder(0, 0, 24, 0));
+            kotakPeringatan.setBorder(BorderFactory.createEmptyBorder());
         } else {
             kotakPeringatan.setBorder(BorderFactory.createEmptyBorder());
         }
@@ -224,12 +247,12 @@ class DataPeminjamPanel extends Halaman {
         model.setRowCount(0);
         for (Peminjaman p : hasil) {
             int s = urutStatus(p, h);
-            Object ket = s == 0 ? new Ui.Pill(p.hariTerlambat(h) + " Hari", Ui.Warna.KUNING)
+            Object ket = s == 0 ? new Ui.Pill(p.hariTerlambat(h) + " Hari", Ui.Warna.MERAH)
                     : s == 1 ? "Tepat Waktu" : "Selesai";
             model.addRow(new Object[]{new Ui.Dua(p.getAnggota().getNama(), p.getAnggota().getId()),
                     new Ui.Dua(p.getBuku().getJudul(), p.getBuku().getPenulis()),
                     p.getTglPinjam().format(Ui.TGL), p.getTglJatuhTempo().format(Ui.TGL),
-                    Ui.statusPill(p, h), ket, Ui.rp(PeminjamanService.estimasiDenda(p))});
+                    s == 0 ? new Ui.Pill("Terlambat", Ui.Warna.MERAH) : Ui.statusPill(p, h), ket, Ui.rp(PeminjamanService.estimasiDenda(p))});
         }
         info.setText("Menampilkan " + hasil.size() + " dari " + ctx.laporan.semuaPeminjaman().size() + " transaksi");
         daftar.revalidate();
@@ -261,15 +284,15 @@ class DataPeminjamPanel extends Halaman {
         private final String label;
         private final String satuan;
         private final String ket;
-        private final Color latar;
+        private final String ikon;
         private final Color aksen;
         private String nilai = "0";
 
-        Kecil(String label, String satuan, String ket, Color latar, Color aksen) {
+        Kecil(String label, String satuan, String ket, String ikon, Color aksen) {
             this.label = label;
             this.satuan = satuan;
             this.ket = ket;
-            this.latar = latar;
+            this.ikon = ikon;
             this.aksen = aksen;
         }
 
@@ -280,37 +303,40 @@ class DataPeminjamPanel extends Halaman {
 
         @Override
         public Dimension getPreferredSize() {
-            return new Dimension(200, 150);
+            return new Dimension(200, 122);
         }
 
         @Override
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = Ui.aa(g);
-            int w = getWidth() - 1, h = getHeight() - 10;
-            for (int i = 6; i >= 1; i--) {
-                g2.setColor(new Color(14, 26, 61, 3));
-                g2.fill(new RoundRectangle2D.Double(i, i + 3, w - 2 * i, h - i + 2, 20, 20));
-            }
-            RoundRectangle2D r = new RoundRectangle2D.Double(0, 0, w, h, 20, 20);
-            g2.setColor(latar);
-            g2.fill(r);
-            Graphics2D c = (Graphics2D) g2.create();
-            c.clip(r);
-            c.setColor(aksen);
-            c.fillRect(0, 0, w + 1, 5);
-            c.dispose();
-            g2.setColor(new Color(0x434655));
-            g2.setFont(Ui.fb(12));
-            g2.drawString(label.toUpperCase(), 22, 38);
+            int w = getWidth() - 1, h = getHeight() - 8;
+            g2.setColor(Color.WHITE);
+            g2.fill(new RoundRectangle2D.Double(0, 0, w, h, 18, 18));
+            g2.setColor(Ui.LINE);
+            g2.draw(new RoundRectangle2D.Double(0, 0, w, h, 18, 18));
+            g2.setColor(Ui.BG);
+            g2.fill(new RoundRectangle2D.Double(14, h / 2.0 - 21, 42, 42, 12, 12));
+            Icons.draw(g2, ikon, 24, h / 2.0 - 11, 22, aksen);
             g2.setColor(Ui.INK);
-            g2.setFont(Ui.fh(40));
-            g2.drawString(nilai, 22, 88);
-            FontMetrics fm = g2.getFontMetrics();
-            g2.setFont(Ui.fs(14));
+            g2.setFont(Ui.fs(13));
+            g2.drawString(label, 68, 28);
+            g2.setColor(aksen);
+            g2.setFont(Ui.fh(30));
+            g2.drawString(nilai, 68, 64);
+            int x = 74 + g2.getFontMetrics().stringWidth(nilai);
             g2.setColor(Ui.MUTED);
-            g2.drawString(satuan, 22 + fm.stringWidth(nilai) + 10, 88);
-            g2.setFont(Ui.f(12));
-            g2.drawString(ket, 22, 112);
+            g2.setFont(Ui.f(13));
+            g2.drawString(satuan, x, 64);
+            g2.setFont(Ui.f(11));
+            FontMetrics fm = g2.getFontMetrics();
+            String satu = ket, dua = "";
+            while (fm.stringWidth(satu) > w - 74 && satu.contains(" ")) {
+                int i = satu.lastIndexOf(' ');
+                dua = satu.substring(i + 1) + " " + dua;
+                satu = satu.substring(0, i);
+            }
+            g2.drawString(satu, 68, 86);
+            g2.drawString(dua, 68, 101);
             g2.dispose();
         }
     }

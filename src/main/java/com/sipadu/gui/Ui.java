@@ -73,13 +73,13 @@ final class Ui {
     static final Color VIOLET = new Color(0x5B3FE0);
     static final Color GOLD = new Color(0xF2B01E);
     static final Color GOLD_SOFT = new Color(0xFFD36B);
-    static final Color TEAL = new Color(0x0F8B8D);
+    static final Color TEAL = new Color(0x0A6E70);
     static final Color BG = new Color(0xEEF1F8);
     static final Color LINE = new Color(0xD9E0F1);
-    static final Color MUTED = new Color(0x64708A);
+    static final Color MUTED = new Color(0x56617A);
     static final Color TEXT = new Color(0x1B2540);
     static final Color ALT = new Color(0xF4F6FD);
-    static final Color HOVER = new Color(0xFFF4D6);
+    static final Color HOVER = new Color(0xF1F4FD);
     static final Color SELECT = new Color(0xE3E9FF);
     static final Color SOFT_BLUE = new Color(0xEAF1FF);
     static final Color SIDE_TEXT = new Color(0xB6C3F2);
@@ -257,6 +257,7 @@ final class Ui {
         private final K jenis;
         private boolean hover;
         private final boolean mungil;
+        String ikon;
 
         Btn(String teks, K jenis) {
             this(teks, jenis, false);
@@ -292,7 +293,7 @@ final class Ui {
         public Dimension getPreferredSize() {
             FontMetrics fm = getFontMetrics(getFont());
             int padX = mungil ? 12 : 22;
-            return new Dimension(fm.stringWidth(getText()) + 2 * padX, mungil ? 30 : 44);
+            return new Dimension(fm.stringWidth(getText()) + 2 * padX + (ikon == null ? 0 : 26), mungil ? 30 : 44);
         }
 
         @Override
@@ -312,7 +313,7 @@ final class Ui {
             Color teks;
             switch (jenis) {
                 case PRIMARY -> {
-                    g2.setPaint(new GradientPaint(0, 0, BLUE, w, h, VIOLET));
+                    g2.setColor(BLUE);
                     g2.fill(r);
                     teks = Color.WHITE;
                 }
@@ -351,8 +352,17 @@ final class Ui {
             g2.setFont(getFont());
             g2.setColor(teks);
             FontMetrics fm = g2.getFontMetrics();
-            g2.drawString(getText(), (w - fm.stringWidth(getText())) / 2f,
-                    dy + (h + fm.getAscent() - fm.getDescent()) / 2f - 0.5f);
+            int geser = ikon == null ? 0 : 26;
+            float tx = (w - fm.stringWidth(getText()) - geser) / 2f;
+            if (ikon != null) {
+                Icons.draw(g2, ikon, tx, dy + (h - 18) / 2.0, 18, teks);
+            }
+            g2.drawString(getText(), tx + geser, dy + (h + fm.getAscent() - fm.getDescent()) / 2f - 0.5f);
+            if (isFocusOwner()) {
+                g2.setStroke(new java.awt.BasicStroke(2f));
+                g2.setColor(jenis == K.PRIMARY ? Color.WHITE : jenis == K.GOLD ? INK : BLUE);
+                g2.draw(new RoundRectangle2D.Double(3, 3, w - 7, h - 7, 9, 9));
+            }
             g2.dispose();
         }
     }
@@ -372,7 +382,7 @@ final class Ui {
             g2.setColor(new Color(35, 71, 214, 50));
             g2.fill(new RoundRectangle2D.Double(0, 0, w, h, 14, 14));
         }
-        g2.setColor(Color.WHITE);
+        g2.setColor(c.isEditable() ? Color.WHITE : new Color(0xF5F7FC));
         g2.fill(new RoundRectangle2D.Double(2, 2, w - 4, h - 4, 12, 12));
         g2.setColor(fokus ? BLUE : LINE);
         g2.draw(new RoundRectangle2D.Double(2.5, 2.5, w - 5, h - 5, 12, 12));
@@ -381,6 +391,14 @@ final class Ui {
 
     static class Field extends JTextField {
         private final String petunjuk;
+
+        /** Menampilkan ikon di sisi kiri kolom. */
+        void ikonCari() {
+            setBorder(BorderFactory.createEmptyBorder(11, 42, 11, 16));
+            cari = true;
+        }
+
+        private boolean cari;
 
         Field(String petunjuk) {
             this.petunjuk = petunjuk;
@@ -391,10 +409,15 @@ final class Ui {
         protected void paintComponent(Graphics g) {
             gambarKolom(g, this, petunjuk);
             super.paintComponent(g);
+            if (cari) {
+                Graphics2D g3 = aa(g);
+                Icons.draw(g3, "search", 15, (getHeight() - 16) / 2.0, 16, MUTED);
+                g3.dispose();
+            }
             if (getText().isEmpty() && petunjuk != null && !petunjuk.isEmpty()) {
                 Graphics2D g2 = aa(g);
                 g2.setFont(getFont());
-                g2.setColor(new Color(0x9AA5BD));
+                g2.setColor(new Color(0x6B7590));
                 Insets in = getInsets();
                 FontMetrics fm = g2.getFontMetrics();
                 g2.drawString(petunjuk, in.left, (getHeight() + fm.getAscent() - fm.getDescent()) / 2f);
@@ -442,7 +465,7 @@ final class Ui {
 
     /** Label kecil di atas kolom isian, mengikuti gaya form versi Electron. */
     static JLabel labelForm(String teks) {
-        JLabel l = lbl(teks, fs(12), MUTED);
+        JLabel l = lbl(teks, fs(12), INK);
         l.setBorder(BorderFactory.createEmptyBorder(14, 2, 6, 0));
         return l;
     }
@@ -538,7 +561,11 @@ final class Ui {
 
     enum Warna { BIRU, MERAH, HIJAU, KUNING, ABU }
 
-    record Pill(String teks, Warna warna) {
+    record Pill(String teks, Warna warna, String ikon) {
+        Pill(String teks, Warna warna) {
+            this(teks, warna, null);
+        }
+
         @Override
         public String toString() {
             return teks;
@@ -582,6 +609,8 @@ final class Ui {
 
     static class Tabel extends JTable {
         int hover = -1;
+        boolean padat;
+        boolean terang;
 
         Tabel(DefaultTableModel m) {
             super(m);
@@ -642,23 +671,69 @@ final class Ui {
             });
         }
 
+        /** Gaya tabel desain Stitch untuk halaman Admin. */
+        void ringan() {
+            terang = true;
+            setRowHeight(50);
+            setGridColor(LINE);
+            setDefaultRenderer(Integer.class, new TeksRenderer());
+            getTableHeader().setPreferredSize(new Dimension(100, 44));
+            getTableHeader().setDefaultRenderer((t, v, s, fk, r, c) -> {
+                JLabel l = new JLabel("<html>" + v + "</html>");
+                if ("Aksi".equals(v)) {
+                    l.setText("Aksi");
+                    l.setHorizontalAlignment(JLabel.RIGHT);
+                }
+                l.setFont(fs(12));
+                l.setForeground(INK);
+                l.setOpaque(true);
+                l.setBackground(new Color(0xF5F7FC));
+                l.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, LINE));
+                l.setBorder(BorderFactory.createCompoundBorder(l.getBorder(),
+                        BorderFactory.createEmptyBorder(0, 12, 0, 12)));
+                return l;
+            });
+        }
+
+        /** Lebar kolom berbeda untuk tabel sempit (jendela kecil). */
+        void lebarResponsif(int[] lega, int[] sempit) {
+            lebarTetap(lega);
+            addComponentListener(new java.awt.event.ComponentAdapter() {
+                @Override
+                public void componentResized(java.awt.event.ComponentEvent e) {
+                    lebarTetap(getWidth() < 750 ? sempit : lega);
+                }
+            });
+        }
+
+        /** Mengunci lebar kolom; nilai 0 berarti kolom mengisi sisa ruang. */
+        void lebarTetap(int... lebar) {
+            for (int i = 0; i < lebar.length; i++) {
+                if (lebar[i] > 0) {
+                    getColumnModel().getColumn(i).setMinWidth(lebar[i]);
+                    getColumnModel().getColumn(i).setMaxWidth(lebar[i]);
+                }
+            }
+        }
+
         int indeksAksi(Aksi a, MouseEvent e, int r, int c) {
             java.awt.Rectangle cell = getCellRect(r, c, false);
-            int x = e.getX() - cell.x - 12;
-            int y = e.getY() - cell.y;
             FontMetrics fm = getFontMetrics(fs(12));
-            int bTop = (cell.height - 30) / 2;
-            if (y < bTop || y > bTop + 30) {
+            int tinggi = terang ? 32 : 40, isi = terang ? 18 : 24, sela = terang ? 4 : 16;
+            int x = e.getX() - cell.x - (terang ? cell.width - 12 - lebarAksi(a, fm) : 12);
+            int y = e.getY() - cell.y;
+            int bTop = (cell.height - tinggi) / 2;
+            if (y < bTop || y > bTop + tinggi) {
                 return -1;
             }
             int pos = 0;
             for (int i = 0; i < a.daftar().size(); i++) {
                 Act act = a.daftar().get(i);
-                int lebar = fm.stringWidth(act.label()) + 24;
+                int lebar = fm.stringWidth(act.label()) + isi;
                 if (x >= pos && x <= pos + lebar) {
                     return act.aktif() ? i : -1;
                 }
-                pos += lebar + 8;
+                pos += lebar + sela;
             }
             return -1;
         }
@@ -666,7 +741,7 @@ final class Ui {
         @Override
         public Component prepareRenderer(TableCellRenderer renderer, int row, int column) {
             Component c = super.prepareRenderer(renderer, row, column);
-            c.setBackground(row == hover ? HOVER : (row % 2 == 1 ? ALT : Color.WHITE));
+            c.setBackground(row == hover ? HOVER : (!terang && row % 2 == 1 ? ALT : Color.WHITE));
             return c;
         }
 
@@ -674,6 +749,14 @@ final class Ui {
         public void doLayout() {
             super.doLayout();
         }
+    }
+
+    static int lebarAksi(Aksi a, FontMetrics fm) {
+        int total = 0;
+        for (Act act : a.daftar()) {
+            total += fm.stringWidth(act.label()) + 18 + 4;
+        }
+        return Math.max(0, total - 4);
     }
 
     static Tabel tabel(DefaultTableModel m) {
@@ -684,20 +767,32 @@ final class Ui {
         @Override
         public Component getTableCellRendererComponent(JTable t, Object v, boolean s, boolean f, int r, int c) {
             super.getTableCellRendererComponent(t, v, false, false, r, c);
-            setFont(f(14));
+            boolean k = t instanceof Tabel x && x.padat;
+            setFont(f(k ? 12 : 14));
             setForeground(TEXT);
             setHorizontalAlignment(LEFT);
-            setBorder(BorderFactory.createEmptyBorder(0, 16, 0, 12));
+            setBorder(BorderFactory.createEmptyBorder(0, k ? 4 : 16, 0, k ? 0 : 12));
+            if (t instanceof Tabel x && x.terang) {
+                String isi = String.valueOf(v);
+                boolean gawat = v instanceof Integer i && i == 0 || isi.startsWith("Rp") && !isi.equals("Rp0");
+                setFont(gawat || v instanceof Integer || c == 0 ? fs(12.5f) : f(12.5f));
+                setForeground(gawat ? MERAH : INK);
+                setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 4));
+            }
             return this;
         }
     }
 
     private static class DuaRenderer extends JPanel implements TableCellRenderer {
         private Dua nilai = new Dua("", "");
+        private boolean k;
+        private int x0;
 
         @Override
         public Component getTableCellRendererComponent(JTable t, Object v, boolean s, boolean f, int r, int c) {
+            k = t instanceof Tabel x && x.padat;
             nilai = v instanceof Dua d ? d : new Dua(String.valueOf(v), "");
+            x0 = k ? 4 : t instanceof Tabel x && x.terang ? 12 : 16;
             return this;
         }
 
@@ -706,17 +801,17 @@ final class Ui {
             Graphics2D g2 = aa(g);
             g2.setColor(getBackground());
             g2.fillRect(0, 0, getWidth(), getHeight());
-            g2.setFont(fs(14));
+            g2.setFont(fs(k ? 12 : 14));
             g2.setColor(TEXT);
             FontMetrics fm = g2.getFontMetrics();
             boolean dua = nilai.bawah() != null && !nilai.bawah().isEmpty();
             int y = dua ? getHeight() / 2 - 3 : (getHeight() + fm.getAscent() - fm.getDescent()) / 2;
-            g2.drawString(potong(nilai.atas(), fm, getWidth() - 28), 16, y);
+            g2.drawString(potong(nilai.atas(), fm, getWidth() - x0 - 6), x0, y);
             if (dua) {
                 g2.setFont(f(12));
                 g2.setColor(MUTED);
                 FontMetrics f2 = g2.getFontMetrics();
-                g2.drawString(potong(nilai.bawah(), f2, getWidth() - 28), 16, getHeight() / 2 + 6 + f2.getAscent() - 2);
+                g2.drawString(potong(nilai.bawah(), f2, getWidth() - x0 - 6), x0, getHeight() / 2 + 6 + f2.getAscent() - 2);
             }
             g2.dispose();
         }
@@ -755,9 +850,15 @@ final class Ui {
 
     private static class PillRenderer extends JPanel implements TableCellRenderer {
         private Pill nilai = new Pill("", Warna.BIRU);
+        private int x0 = 16;
+        private boolean polos;
+        private boolean terang;
 
         @Override
         public Component getTableCellRendererComponent(JTable t, Object v, boolean s, boolean f, int r, int c) {
+            terang = t instanceof Tabel x && x.terang;
+            x0 = t instanceof Tabel x && x.padat ? 4 : terang ? 12 : 16;
+            polos = !(v instanceof Pill);
             nilai = v instanceof Pill p ? p : new Pill(String.valueOf(v), Warna.BIRU);
             return this;
         }
@@ -767,24 +868,59 @@ final class Ui {
             Graphics2D g2 = aa(g);
             g2.setColor(getBackground());
             g2.fillRect(0, 0, getWidth(), getHeight());
+            if (polos) {
+                g2.setFont(f(x0 == 4 ? 12 : 14));
+                g2.setColor(TEXT);
+                g2.drawString(nilai.teks(), x0, getHeight() / 2 + 5);
+                g2.dispose();
+                return;
+            }
+            if (terang) {
+                boolean adaIkon = nilai.ikon() == null || !nilai.ikon().isEmpty();
+                String ikon = nilai.ikon() != null ? nilai.ikon() : nilai.warna() == Warna.MERAH ? "warn" : "ok";
+                Color bg = new Color(switch (nilai.warna()) {
+                    case MERAH -> 0xFDECEA;
+                    case HIJAU -> 0xE8F5EE;
+                    case KUNING -> 0xFFF0D6;
+                    default -> 0xEEEDFD;
+                });
+                Color tx = nilai.warna() == Warna.BIRU ? BLUE : tintaPill(nilai.warna());
+                g2.setFont(fs(11));
+                int isi = adaIkon ? 17 : 0;
+                int w = Math.min(getWidth() - x0 - 2, g2.getFontMetrics().stringWidth(nilai.teks()) + 16 + isi);
+                int y = (getHeight() - 22) / 2;
+                g2.setColor(bg);
+                g2.fillRoundRect(x0, y, w, 22, 22, 22);
+                if (adaIkon) {
+                    Icons.draw(g2, ikon, x0 + 8, y + 5, 12, tx);
+                }
+                g2.setColor(tx);
+                g2.drawString(potong(nilai.teks(), g2.getFontMetrics(), w - 14 - isi), x0 + 8 + isi, y + 15);
+                g2.dispose();
+                return;
+            }
             g2.setFont(fb(12));
             FontMetrics fm = g2.getFontMetrics();
-            int w = fm.stringWidth(nilai.teks()) + 24, h = 26;
+            int w = fm.stringWidth(nilai.teks()) + 37, h = 26;
             int y = (getHeight() - h) / 2;
             g2.setColor(latarPill(nilai.warna()));
-            g2.fill(new RoundRectangle2D.Double(16, y, w, h, h, h));
+            g2.fill(new RoundRectangle2D.Double(x0, y, w, h, h, h));
             g2.setColor(tintaPill(nilai.warna()));
-            g2.drawString(nilai.teks(), 28, y + (h + fm.getAscent() - fm.getDescent()) / 2f);
+            Icons.draw(g2, nilai.warna() == Warna.MERAH || nilai.warna() == Warna.KUNING ? "warn" : "ok",
+                    x0 + 9, y + 6.5, 13, tintaPill(nilai.warna()));
+            g2.drawString(nilai.teks(), x0 + 26, y + (h + fm.getAscent() - fm.getDescent()) / 2f);
             g2.dispose();
         }
     }
 
     private static class AksiRenderer extends JPanel implements TableCellRenderer {
         private Aksi nilai = new Aksi(List.of());
+        private boolean terang;
 
         @Override
         public Component getTableCellRendererComponent(JTable t, Object v, boolean s, boolean f, int r, int c) {
             nilai = v instanceof Aksi a ? a : new Aksi(List.of());
+            terang = t instanceof Tabel x && x.terang;
             return this;
         }
 
@@ -795,20 +931,46 @@ final class Ui {
             g2.fillRect(0, 0, getWidth(), getHeight());
             g2.setFont(fs(12));
             FontMetrics fm = g2.getFontMetrics();
-            int x = 12, y = (getHeight() - 30) / 2;
+            if (terang) {
+                if (nilai.daftar().isEmpty()) {
+                    g2.setColor(MUTED);
+                    g2.drawString("Selesai", getWidth() - 12 - fm.stringWidth("Selesai"), getHeight() / 2 + 4);
+                }
+                int x = getWidth() - 12 - lebarAksi(nilai, fm), y = (getHeight() - 32) / 2;
+                for (Act a : nilai.daftar()) {
+                    int w = fm.stringWidth(a.label()) + 18;
+                    int[] c = !a.aktif() ? new int[]{0xF5F7FC, 0xD9E0F1, 0x56617A} : switch (a.jenis()) {
+                        case PRIMARY -> new int[]{0x2347D6, 0x2347D6, 0xFFFFFF};
+                        case DANGER_SOLID -> new int[]{0xB42318, 0xB42318, 0xFFFFFF};
+                        case DANGER -> new int[]{0xFDECEA, 0xB42318, 0xB42318};
+                        case GOLD -> new int[]{0xFFF0D6, 0x7A5200, 0x7A5200};
+                        default -> new int[]{0xFFFFFF, 0xD9E0F1, 0x2347D6};
+                    };
+                    g2.setColor(new Color(c[0]));
+                    g2.fillRoundRect(x, y, w, 31, 14, 14);
+                    g2.setColor(new Color(c[1]));
+                    g2.drawRoundRect(x, y, w - 1, 31, 14, 14);
+                    g2.setColor(new Color(c[2]));
+                    g2.drawString(a.label(), x + 9, y + 20);
+                    x += w + 4;
+                }
+                g2.dispose();
+                return;
+            }
+            int x = 12, y = (getHeight() - 40) / 2;
             for (Act a : nilai.daftar()) {
                 int w = fm.stringWidth(a.label()) + 24;
-                Color bg = a.jenis() == K.DANGER ? new Color(0xFFF0F0) : new Color(0xEAF0FF);
-                Color fg = a.jenis() == K.DANGER ? new Color(0xC24141) : new Color(0x244DE3);
-                if (!a.aktif()) {
-                    g2.setComposite(AlphaComposite.SrcOver.derive(0.4f));
-                }
-                g2.setColor(bg);
-                g2.fill(new RoundRectangle2D.Double(x, y, w, 30, 10, 10));
-                g2.setColor(fg);
-                g2.drawString(a.label(), x + 12, y + (30 + fm.getAscent() - fm.getDescent()) / 2f);
-                g2.setComposite(AlphaComposite.SrcOver);
-                x += w + 8;
+                boolean bahaya = a.jenis() == K.DANGER;
+                RoundRectangle2D r = new RoundRectangle2D.Double(x + 0.5, y + 0.5, w - 1, 39, 12, 12);
+                g2.setColor(a.aktif() ? Color.WHITE : new Color(0xE8EBF3));
+                g2.fill(r);
+                g2.setStroke(a.aktif() ? new java.awt.BasicStroke(1.5f) : new java.awt.BasicStroke(1.5f, 0, 0, 10f,
+                        new float[]{4f, 3f}, 0f));
+                g2.setColor(!a.aktif() ? new Color(0x8591B0) : bahaya ? MERAH : new Color(0xB9C5EC));
+                g2.draw(r);
+                g2.setColor(!a.aktif() ? MUTED : bahaya ? MERAH : BLUE);
+                g2.drawString(a.label(), x + 12, y + (40 + fm.getAscent() - fm.getDescent()) / 2f);
+                x += w + 16;
             }
             g2.dispose();
         }
@@ -920,7 +1082,16 @@ final class Ui {
                 }
             });
             bawah.add(ok);
-            d.getRootPane().setDefaultButton(ok);
+            if (jenisOk == K.DANGER_SOLID) {
+                d.addWindowListener(new java.awt.event.WindowAdapter() {
+                    @Override
+                    public void windowOpened(java.awt.event.WindowEvent e) {
+                        batal.requestFocusInWindow();
+                    }
+                });
+            } else {
+                d.getRootPane().setDefaultButton(ok);
+            }
         }
         kartu.add(bawah, BorderLayout.SOUTH);
 
@@ -1006,6 +1177,7 @@ final class Ui {
                 g2.fill(new RoundRectangle2D.Double(2, 6, getWidth() - 4, getHeight() - 6, 14, 14));
                 g2.setColor(galat ? new Color(0xBA1A1A) : INK);
                 g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight() - 6, 14, 14));
+                Icons.draw(g2, galat ? "warn" : "ok", 16, (getHeight() - 24) / 2.0, 18, Color.WHITE);
                 g2.dispose();
             }
         };
@@ -1019,7 +1191,7 @@ final class Ui {
         a.setWrapStyleWord(true);
         a.setFont(fs(14));
         a.setForeground(Color.WHITE);
-        a.setBorder(BorderFactory.createEmptyBorder(12, 18, 18, 18));
+        a.setBorder(BorderFactory.createEmptyBorder(12, 44, 18, 18));
         int lebarMaks = Math.min(560, lapis.getWidth() - 40);
         a.setSize(new Dimension(lebarMaks, 1000));
         Dimension pref = a.getPreferredSize();
