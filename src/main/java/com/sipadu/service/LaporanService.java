@@ -68,4 +68,19 @@ public class LaporanService {
     public long jumlahPeminjamanAktif() {
         return pinjamRepo.semua().stream().filter(Peminjaman::isAktif).count();
     }
+
+    public long jumlahDipinjam(String idBuku) {
+        return pinjamRepo.semua().stream()
+                .filter(p -> p.isAktif() && p.getBuku().getId().equalsIgnoreCase(idBuku)).count();
+    }
+
+    public long jatuhTempoHariIni() {
+        LocalDate hariIni = LocalDate.now();
+        return pinjamRepo.semua().stream()
+                .filter(p -> p.isAktif() && p.getTglJatuhTempo().equals(hariIni)).count();
+    }
+
+    public long hariKunjunganUnik() {
+        return Math.max(1, kunjunganRepo.semua().stream().map(k -> k.getWaktu().toLocalDate()).distinct().count());
+    }
 }

@@ -12,6 +12,7 @@ import com.sipadu.service.BukuService;
 import com.sipadu.service.KunjunganService;
 import com.sipadu.service.LaporanService;
 import com.sipadu.service.PeminjamanService;
+import com.sipadu.service.PenyimpananCsv;
 
 import java.time.LocalDate;
 
@@ -22,6 +23,7 @@ final class AppContext {
     final KunjunganService kunjungan;
     final PeminjamanService peminjaman;
     final LaporanService laporan;
+    final PenyimpananCsv csv;
 
     final Admin admin = new Admin("ADM01", "Petugas Perpustakaan", "admin", "admin123");
     final KepalaOperasional kepala = new KepalaOperasional("KOP01", "Kepala Operasional", "kepala", "kepala123");
@@ -38,6 +40,8 @@ final class AppContext {
         peminjaman = new PeminjamanService(pinjamRepo, anggotaRepo, bukuRepo);
         laporan = new LaporanService(pinjamRepo, kunjunganRepo, anggotaRepo);
 
+        csv = new PenyimpananCsv(bukuRepo, anggotaRepo, pinjamRepo, kunjunganRepo);
+
         isiDataContoh();
     }
 
@@ -51,8 +55,8 @@ final class AppContext {
         buku.tambah("Negeri 5 Menara", "Ahmad Fuadi", "Novel", 3);
         buku.tambah("Ekonomi Dasar", "N. Gregory Mankiw", "Ekonomi", 2);
 
-        Anggota andi = anggota.daftar("Andi Pratama");
-        Anggota siti = anggota.daftar("Siti Rahma");
+        Anggota andi = anggota.daftar("Andi Pratama", "Jl. Melati No. 12, Denpasar", "081234567801");
+        Anggota siti = anggota.daftar("Siti Rahma", "Jl. Kenanga No. 5, Denpasar", "081234567802");
         Anggota budi = anggota.daftar("Budi Hartono");
         Anggota dewi = anggota.daftar("Dewi Lestari");
         Anggota rudi = anggota.daftar("Rudi Hartanto");

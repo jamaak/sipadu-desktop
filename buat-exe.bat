@@ -11,6 +11,9 @@ mkdir build\input
 javac -encoding UTF-8 -sourcepath src\main\java -d build\classes src\main\java\com\sipadu\gui\DesktopMain.java
 if errorlevel 1 goto error
 
+xcopy src\main\resources build\classes /E /I /Y >nul
+if errorlevel 1 goto error
+
 jar --create --file build\input\sipadu.jar --main-class com.sipadu.gui.DesktopMain -C build\classes .
 if errorlevel 1 goto error
 

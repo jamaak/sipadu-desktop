@@ -5,9 +5,12 @@ import javax.swing.UIManager;
 
 public class DesktopMain {
     public static void main(String[] args) {
+        System.setProperty("awt.useSystemAAFontSettings", "on");
+        System.setProperty("swing.aatext", "true");
         SwingUtilities.invokeLater(() -> {
             try {
-                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+                // Look & feel lintas-platform agar komponen kustom tampil sama di semua OS
+                UIManager.setLookAndFeel(UIManager.getCrossPlatformLookAndFeelClassName());
             } catch (Exception ignored) {
                 // pakai tampilan bawaan Java
             }

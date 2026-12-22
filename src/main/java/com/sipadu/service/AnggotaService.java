@@ -14,11 +14,17 @@ public class AnggotaService {
     }
 
     public Anggota daftar(String nama) {
+        return daftar(nama, "", "");
+    }
+
+    public Anggota daftar(String nama, String alamat, String telepon) {
         if (nama == null || nama.isBlank()) {
             throw new IllegalArgumentException("Nama tidak boleh kosong.");
         }
         urut++;
         Anggota a = new Anggota(String.format("AGT%03d", urut), nama.trim());
+        a.setAlamat(alamat);
+        a.setTelepon(telepon);
         repo.simpan(a);
         return a;
     }

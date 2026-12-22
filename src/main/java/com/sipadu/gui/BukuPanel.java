@@ -2,166 +2,149 @@ package com.sipadu.gui;
 
 import com.sipadu.model.Buku;
 
-import javax.swing.BorderFactory;
-import javax.swing.JButton;
-import javax.swing.JComboBox;
-import javax.swing.JLabel;
-import javax.swing.JOptionPane;
+import javax.swing.BoxLayout;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
-import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
-import java.awt.FlowLayout;
+import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.util.List;
 
-class BukuPanel extends JPanel implements Refreshable {
+/** Manajemen Buku (Admin): cari, tambah, ubah, hapus. */
+class BukuPanel extends Halaman {
     private final AppContext ctx;
-    private final DefaultTableModel model = Ui.model("ID", "Judul", "Penulis", "Kategori", "Stok");
-    private final JTable tabel = Ui.tabel(model);
-    private final JComboBox<String> jenis = new JComboBox<>(new String[]{"Judul", "Penulis", "Kategori"});
-    private final JTextField kata = new JTextField(22);
+    private final Ui.Combo<String> jenis = Ui.pilihan("Judul", "Penulis", "Kategori");
+    private final Ui.Field kata = Ui.kolomIsi("Ketik kata kunci...");
+    private final DefaultTableModel model = Ui.model("ID", "Judul / Penulis", "Kategori", "Stok tersedia",
+            "Sedang dipinjam", "Aksi");
+    private final Ui.Tabel tabel = Ui.tabel(model);
+    private final JPanel judulDaftar = new Ui.Baris(new BorderLayout());
+    private final Ui.Card daftar = new Ui.Card();
+    private List<Buku> tampil = List.of();
 
-    BukuPanel(AppContext ctx, boolean bisaKelola) {
+    BukuPanel(AppContext ctx) {
+        super(null, "Manajemen Buku", "Kelola koleksi dan ketersediaan buku perpustakaan.",
+                Ui.tombol("+ Tambah Buku", Ui.K.GOLD));
         this.ctx = ctx;
-        setLayout(new BorderLayout(8, 8));
-        setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        ((Ui.Btn) aksiKanan).addActionListener(e -> form(null));
 
-        JPanel atas = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        JButton cari = Ui.tombol("Cari");
-        JButton semua = Ui.tombol("Tampilkan Semua");
-        atas.add(new JLabel("Cari berdasarkan:"));
-        atas.add(jenis);
-        atas.add(kata);
-        atas.add(cari);
-        atas.add(semua);
-        cari.addActionListener(e -> cari());
-        kata.addActionListener(e -> cari());
+        Ui.Btn cari = Ui.tombol("Cari", Ui.K.PRIMARY);
+        Ui.Btn semua = Ui.tombol("Tampilkan Semua", Ui.K.GHOST);
+        cari.addActionListener(e -> refresh());
+        kata.addActionListener(e -> refresh());
         semua.addActionListener(e -> {
             kata.setText("");
+            jenis.setSelectedIndex(0);
             refresh();
         });
+        tambah(Ui.kartuFilter(jenis, kata, cari, semua));
 
-        add(atas, BorderLayout.NORTH);
-        add(new JScrollPane(tabel), BorderLayout.CENTER);
-
-        if (bisaKelola) {
-            JPanel bawah = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-            JButton tambah = Ui.tombol("Tambah Buku");
-            JButton ubah = Ui.tombol("Ubah Buku");
-            JButton hapus = Ui.tombol("Hapus Buku");
-            tambah.addActionListener(e -> tambah());
-            ubah.addActionListener(e -> ubah());
-            hapus.addActionListener(e -> hapus());
-            bawah.add(tambah);
-            bawah.add(ubah);
-            bawah.add(hapus);
-            add(bawah, BorderLayout.SOUTH);
+        daftar.setLayout(new BoxLayout(daftar, BoxLayout.Y_AXIS));
+        judulDaftar.setOpaque(false);
+        daftar.add(Ui.kiri(judulDaftar));
+        daftar.add(Ui.kiri(Ui.kotakTabel(tabel)));
+        int[] lebar = {70, 360, 150, 130, 150, 190};
+        for (int i = 0; i < lebar.length; i++) {
+            tabel.getColumnModel().getColumn(i).setPreferredWidth(lebar[i]);
         }
+        Ui.padaAksi(tabel, 5, (baris, tombol) -> {
+            Buku b = tampil.get(baris);
+            if (tombol == 0) {
+                form(b);
+            } else {
+                hapus(b);
+            }
+        });
+        tambah(Ui.jarakKomponen(20));
+        tambah(daftar);
+        tambah(Ui.jarakKomponen(20));
+        tambah(Ui.kartuCatatan("Ketentuan pengelolaan buku",
+                "Judul wajib diisi. Stok tidak boleh negatif. Buku yang masih dipinjam tidak dapat dihapus.",
+                "Buku rusak atau hilang belum memiliki status khusus; penyesuaian stok dilakukan secara manual."));
+        selesai();
         refresh();
     }
 
     @Override
     public void refresh() {
-        isi(ctx.buku.semua());
-    }
-
-    private void isi(List<Buku> list) {
+        List<Buku> semua = ctx.buku.semua();
+        tampil = kata.getText().isBlank() ? semua : ctx.buku.cari(jenis.getSelectedIndex() + 1, kata.getText());
         model.setRowCount(0);
-        for (Buku b : list) {
-            model.addRow(new Object[]{b.getId(), b.getJudul(), b.getPenulis(), b.getKategori(), b.getStok()});
+        for (Buku b : tampil) {
+            long dipinjam = ctx.laporan.jumlahDipinjam(b.getId());
+            model.addRow(new Object[]{b.getId(), new Ui.Dua(b.getJudul(), b.getPenulis()),
+                    new Ui.Pill(b.getKategori(), Ui.Warna.BIRU), b.getStok(), dipinjam,
+                    Ui.Aksi.dari(new Ui.Act("Ubah", Ui.K.SOFT, true),
+                            new Ui.Act("Hapus", Ui.K.DANGER, dipinjam == 0))});
+        }
+        judulDaftar.removeAll();
+        judulDaftar.add(Ui.judulKartu("Daftar Buku", Ui.lencana(tampil.size() + " buku", Ui.Warna.BIRU)));
+        judulDaftar.revalidate();
+        daftar.revalidate();
+        daftar.repaint();
+    }
+
+    private void form(Buku lama) {
+        Ui.Field fj = Ui.kolomIsi("Judul buku");
+        Ui.Field fp = Ui.kolomIsi("Nama penulis");
+        Ui.Field fk = Ui.kolomIsi("Mis. Novel, Teknologi");
+        Ui.Field fs = Ui.kolomIsi("0");
+        if (lama != null) {
+            fj.setText(lama.getJudul());
+            fp.setText(lama.getPenulis());
+            fk.setText(lama.getKategori());
+            fs.setText(String.valueOf(lama.getStok()));
+        } else {
+            fs.setText("0");
+        }
+        JPanel isi = Ui.kolom();
+        isi.setPreferredSize(new Dimension(420, 300));
+        for (Object[] r : new Object[][]{{"Judul", fj}, {"Penulis", fp}, {"Kategori", fk}, {"Stok", fs}}) {
+            isi.add(Ui.kiri(Ui.labelForm((String) r[0])));
+            Ui.Field f = (Ui.Field) r[1];
+            f.setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
+            isi.add(Ui.kiri(f));
+        }
+        boolean ok = Ui.modal(this, lama == null ? "Tambah Buku" : "Ubah Buku " + lama.getId(), isi, "Simpan",
+                Ui.K.PRIMARY, () -> {
+                    int stok;
+                    try {
+                        stok = Integer.parseInt(fs.getText().trim());
+                    } catch (NumberFormatException e) {
+                        return "Stok harus berupa angka.";
+                    }
+                    try {
+                        if (lama == null) {
+                            ctx.buku.tambah(fj.getText(), fp.getText(), fk.getText(), stok);
+                        } else {
+                            ctx.buku.ubah(lama.getId(), fj.getText(), fp.getText(), fk.getText(), stok);
+                        }
+                        return null;
+                    } catch (IllegalArgumentException | IllegalStateException e) {
+                        return e.getMessage();
+                    }
+                });
+        if (ok) {
+            refresh();
+            Ui.toast(this, lama == null ? "Buku ditambahkan." : "Buku diperbarui.", false);
         }
     }
 
-    private void cari() {
-        isi(ctx.buku.cari(jenis.getSelectedIndex() + 1, kata.getText()));
-    }
-
-    private void tambah() {
-        String[] f = form("Tambah Buku", "", "", "", "0");
-        if (f == null) {
+    private void hapus(Buku b) {
+        if (!Ui.konfirmasi(this, "Hapus buku?", "Hapus buku " + b.getId() + " (" + b.getJudul()
+                + ")? Tindakan ini tidak dapat dibatalkan.", "Hapus")) {
             return;
         }
         try {
-            Buku b = ctx.buku.tambah(f[0], f[1], f[2], Integer.parseInt(f[3].trim()));
+            ctx.buku.hapus(b.getId());
             refresh();
-            Ui.info(this, "Buku ditambahkan dengan ID " + b.getId() + ".");
-        } catch (NumberFormatException e) {
-            Ui.error(this, "Stok harus berupa angka.");
-        } catch (IllegalArgumentException e) {
-            Ui.error(this, e.getMessage());
-        }
-    }
-
-    private void ubah() {
-        String id = idTerpilih();
-        if (id == null) {
-            return;
-        }
-        Buku lama = ctx.buku.cari(id);
-        String[] f = form("Ubah Buku " + id, lama.getJudul(), lama.getPenulis(), lama.getKategori(),
-                String.valueOf(lama.getStok()));
-        if (f == null) {
-            return;
-        }
-        try {
-            int stok = f[3].isBlank() ? -1 : Integer.parseInt(f[3].trim());
-            ctx.buku.ubah(id, f[0], f[1], f[2], stok);
-            refresh();
-        } catch (NumberFormatException e) {
-            Ui.error(this, "Stok harus berupa angka.");
-        } catch (IllegalArgumentException e) {
-            Ui.error(this, e.getMessage());
-        }
-    }
-
-    private void hapus() {
-        String id = idTerpilih();
-        if (id == null) {
-            return;
-        }
-        int yakin = JOptionPane.showConfirmDialog(this, "Hapus buku " + id + "?", "Konfirmasi",
-                JOptionPane.YES_NO_OPTION);
-        if (yakin != JOptionPane.YES_OPTION) {
-            return;
-        }
-        try {
-            ctx.buku.hapus(id);
-            refresh();
+            Ui.toast(this, "Buku dihapus.", false);
         } catch (IllegalArgumentException | IllegalStateException e) {
-            Ui.error(this, e.getMessage());
+            Ui.toast(this, e.getMessage(), true);
         }
     }
 
-    private String idTerpilih() {
-        int r = tabel.getSelectedRow();
-        if (r < 0) {
-            Ui.error(this, "Pilih satu buku di tabel terlebih dahulu.");
-            return null;
-        }
-        return (String) tabel.getValueAt(r, 0);
-    }
-
-    private String[] form(String judulDialog, String j, String p, String k, String s) {
-        JTextField fj = new JTextField(j, 22);
-        JTextField fp = new JTextField(p, 22);
-        JTextField fk = new JTextField(k, 22);
-        JTextField fs = new JTextField(s, 22);
-        JPanel pnl = new JPanel(new GridLayout(0, 2, 8, 8));
-        pnl.add(new JLabel("Judul"));
-        pnl.add(fj);
-        pnl.add(new JLabel("Penulis"));
-        pnl.add(fp);
-        pnl.add(new JLabel("Kategori"));
-        pnl.add(fk);
-        pnl.add(new JLabel("Stok"));
-        pnl.add(fs);
-        int ok = JOptionPane.showConfirmDialog(this, pnl, judulDialog, JOptionPane.OK_CANCEL_OPTION,
-                JOptionPane.PLAIN_MESSAGE);
-        return ok == JOptionPane.OK_OPTION
-                ? new String[]{fj.getText(), fp.getText(), fk.getText(), fs.getText()}
-                : null;
+    static GridLayout tidakDipakai() {
+        return new GridLayout();
     }
 }

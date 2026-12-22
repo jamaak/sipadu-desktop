@@ -8,6 +8,8 @@ public class Anggota extends Pengguna {
 
     private LocalDate tanggalDaftar;
     private boolean blacklist;
+    private String alamat = "";
+    private String telepon = "";
 
     public Anggota(String id, String nama) {
         super(id, nama);
@@ -21,6 +23,22 @@ public class Anggota extends Pengguna {
 
     public void setTanggalDaftar(LocalDate tanggalDaftar) {
         this.tanggalDaftar = tanggalDaftar;
+    }
+
+    public String getAlamat() {
+        return alamat;
+    }
+
+    public void setAlamat(String alamat) {
+        this.alamat = alamat == null ? "" : alamat.trim();
+    }
+
+    public String getTelepon() {
+        return telepon;
+    }
+
+    public void setTelepon(String telepon) {
+        this.telepon = telepon == null ? "" : telepon.trim();
     }
 
     public boolean isBlacklist() {
