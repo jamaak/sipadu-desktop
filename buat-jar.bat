@@ -17,13 +17,18 @@ if errorlevel 1 (
 if exist build rmdir /s /q build
 mkdir build\classes
 
-"%JDK_BIN%javac" -encoding UTF-8 -sourcepath src\main\java -d build\classes src\main\java\com\sipadu\gui\DesktopMain.java
+"%JDK_BIN%javac" -encoding UTF-8 -cp "lib\*" -sourcepath src\main\java -d build\classes src\main\java\com\sipadu\gui\DesktopMain.java
 if errorlevel 1 goto error
 
 xcopy src\main\resources build\classes /E /I /Y >nul
 if errorlevel 1 goto error
 
-"%JDK_BIN%jar" --create --file SIPADU.jar --main-class com.sipadu.gui.DesktopMain -C build\classes .
+(
+echo Class-Path: lib/zxing-core-3.5.3.jar lib/zxing-javase-3.5.3.jar
+echo.
+) > build\manifest.txt
+
+"%JDK_BIN%jar" --create --file SIPADU.jar --main-class com.sipadu.gui.DesktopMain --manifest build\manifest.txt -C build\classes .
 if errorlevel 1 goto error
 
 echo.
