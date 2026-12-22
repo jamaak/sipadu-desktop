@@ -1,6 +1,7 @@
 package com.sipadu.gui;
 
 import com.sipadu.model.Anggota;
+import com.sipadu.model.Buku;
 import com.sipadu.service.BarcodeService;
 
 import javax.swing.BorderFactory;
@@ -15,35 +16,57 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Window;
-import java.awt.geom.RoundRectangle2D;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Window;
+import java.awt.geom.RoundRectangle2D;
 import java.io.File;
 import java.util.function.Consumer;
 
 /**
- * Dialog pemindaian barcode anggota.
- * Mendukung dua mode: perangkat USB barcode scanner (otomatis tekan Enter)
- * dan pembacaan file gambar kartu/barcode PNG/JPG menggunakan ZXing.
+ * Dialog pemindaian barcode anggota dan/atau buku.
+ * Mendukung dua mode input: perangkat USB barcode scanner (otomatis tekan Enter)
+ * dan pembacaan file gambar kartu/label PNG/JPG menggunakan ZXing.
  */
 class BarcodeScannerDialog extends JDialog {
     private final AppContext ctx;
     private final BarcodeService barcodeService;
-    private final Consumer<Anggota> saatDipilih;
-    private final Ui.Field inputScan = Ui.kolomIsi("Arahkan scanner ke barcode atau ketik ID (mis. AGT001)");
-    private final JLabel statusLbl = Ui.lbl("Siap memindai. Hubungkan USB scanner lalu arahkan ke kartu anggota.", Ui.f(13), Ui.MUTED);
+    private final Consumer<Anggota> saatAnggota;
+    private final Consumer<Buku> saatBuku;
+    private final Ui.Field inputScan;
+    private final JLabel statusLbl;
     private final JLabel hasilNama = Ui.lbl("-", Ui.fh(20), Ui.INK);
-    private final JLabel hasilDetail = Ui.lbl("Belum ada kartu dipindai.", Ui.f(13), Ui.MUTED);
-    private final Ui.Btn tombolTampil = Ui.tombol("Tampilkan Kartu", Ui.K.PRIMARY);
+    private final JLabel hasilDetail = Ui.lbl("Belum ada barcode dipindai.", Ui.f(13), Ui.MUTED);
+    private final Ui.Btn tombolTampil;
     private final PanelHasil boxHasil = new PanelHasil();
     private Anggota anggotaTerpindai;
+    private Buku bukuTerpindai;
 
-    BarcodeScannerDialog(Window owner, AppContext ctx, BarcodeService barcodeService, Consumer<Anggota> saatDipilih) {
-        super(owner, "Pindai Barcode Kartu Anggota", ModalityType.APPLICATION_MODAL);
+    /** Mode khusus kartu anggota (dipakai di AnggotaPanel). */
+    BarcodeScannerDialog(Window owner, AppContext ctx, BarcodeService barcodeService, Consumer<Anggota> saatAnggota) {
+        this(owner, ctx, barcodeService, saatAnggota, null);
+    }
+
+    /** Mode ganda anggota + buku (dipakai di PeminjamanPanel). */
+    BarcodeScannerDialog(Window owner, AppContext ctx, BarcodeService barcodeService,
+                         Consumer<Anggota> saatAnggota, Consumer<Buku> saatBuku) {
+        super(owner,
+                saatBuku == null ? "Pindai Barcode Kartu Anggota" : "Pindai Barcode Anggota / Buku",
+                ModalityType.APPLICATION_MODAL);
         this.ctx = ctx;
         this.barcodeService = barcodeService;
-        this.saatDipilih = saatDipilih;
+        this.saatAnggota = saatAnggota;
+        this.saatBuku = saatBuku;
+
+        boolean modeBuku = saatBuku != null;
+        this.inputScan = Ui.kolomIsi(modeBuku
+                ? "Scan barcode anggota (AGT001) atau buku (B001)"
+                : "Arahkan scanner ke barcode atau ketik ID (mis. AGT001)");
+        this.statusLbl = Ui.lbl(modeBuku
+                ? "Siap memindai kartu anggota atau label buku via USB scanner / file gambar."
+                : "Siap memindai. Hubungkan USB scanner lalu arahkan ke kartu anggota.",
+                Ui.f(13), Ui.MUTED);
+        this.tombolTampil = Ui.tombol(modeBuku ? "Pilih di Form" : "Tampilkan Kartu", Ui.K.PRIMARY);
 
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setSize(580, 445);
@@ -99,8 +122,10 @@ class BarcodeScannerDialog extends JDialog {
         tombolFile.addActionListener(e -> pilihDanScanGambar());
         tombolTutup.addActionListener(e -> dispose());
         tombolTampil.addActionListener(e -> {
-            if (anggotaTerpindai != null && saatDipilih != null) {
-                saatDipilih.accept(anggotaTerpindai);
+            if (anggotaTerpindai != null && saatAnggota != null) {
+                saatAnggota.accept(anggotaTerpindai);
+            } else if (bukuTerpindai != null && saatBuku != null) {
+                saatBuku.accept(bukuTerpindai);
             }
             dispose();
         });
@@ -114,43 +139,68 @@ class BarcodeScannerDialog extends JDialog {
     }
 
     private void prosesKode(String kodeMentah, String sumber) {
+        anggotaTerpindai = null;
+        bukuTerpindai = null;
         try {
             String kodeBersih = barcodeService.normalisasiIdAnggota(kodeMentah);
-            Anggota ditemukan = barcodeService.cariDariScan(ctx.anggota, kodeBersih);
+            if (kodeBersih.isEmpty()) {
+                throw new IllegalArgumentException("Kode barcode kosong. Silakan pindai ulang.");
+            }
             inputScan.setText(kodeBersih);
-            if (ditemukan == null) {
-                anggotaTerpindai = null;
-                tombolTampil.setEnabled(false);
-                boxHasil.setStatus(false);
-                hasilNama.setText("Anggota tidak ditemukan");
-                hasilDetail.setText("Kode terbaca (" + sumber + "): " + kodeBersih);
-                statusLbl.setText("Pastikan kartu sudah terdaftar di data anggota SIPADU.");
+
+            Anggota a = saatAnggota == null ? null : ctx.anggota.cari(kodeBersih);
+            if (a != null) {
+                anggotaTerpindai = a;
+                tombolTampil.setEnabled(true);
+                boxHasil.setStatus(!a.isBlacklist() || saatBuku == null);
+                hasilNama.setText(a.getNama() + " (" + a.getId() + ")");
+                String status = a.isBlacklist() ? "Blacklist" : "Aktif";
+                hasilDetail.setText("Anggota • Status: " + status + " • Terdaftar " + Ui.tgl(a.getTanggalDaftar())
+                        + " • Sumber: " + sumber);
+                statusLbl.setText(a.isBlacklist() && saatBuku != null
+                        ? "Perhatian: anggota ini berstatus blacklist dan tidak dapat meminjam."
+                        : "Barcode anggota berhasil dipindai.");
                 return;
             }
-            anggotaTerpindai = ditemukan;
-            tombolTampil.setEnabled(true);
-            boxHasil.setStatus(true);
-            hasilNama.setText(ditemukan.getNama() + " (" + ditemukan.getId() + ")");
-            String status = ditemukan.isBlacklist() ? "Blacklist" : "Aktif";
-            hasilDetail.setText("Status: " + status + " • Terdaftar " + Ui.tgl(ditemukan.getTanggalDaftar())
-                    + " • Sumber: " + sumber);
-            statusLbl.setText("Barcode berhasil dipindai dan cocok dengan data anggota.");
+
+            Buku b = saatBuku == null ? null : ctx.buku.cari(kodeBersih);
+            if (b != null) {
+                bukuTerpindai = b;
+                boolean tersedia = b.getStok() > 0;
+                tombolTampil.setEnabled(tersedia);
+                boxHasil.setStatus(tersedia);
+                hasilNama.setText(b.getJudul() + " (" + b.getId() + ")");
+                hasilDetail.setText("Buku • Kategori: " + b.getKategori() + " • Stok tersedia: " + b.getStok()
+                        + " • Sumber: " + sumber);
+                statusLbl.setText(tersedia
+                        ? "Barcode buku berhasil dipindai dan siap dipilih."
+                        : "Stok buku habis (0) sehingga tidak dapat dipinjam.");
+                return;
+            }
+
+            tombolTampil.setEnabled(false);
+            boxHasil.setStatus(false);
+            hasilNama.setText(saatBuku == null ? "Anggota tidak ditemukan" : "Data tidak ditemukan");
+            hasilDetail.setText("Kode terbaca (" + sumber + "): " + kodeBersih);
+            statusLbl.setText(saatBuku == null
+                    ? "Pastikan kartu sudah terdaftar di data anggota SIPADU."
+                    : "Pastikan ID anggota atau ID buku sudah terdaftar di SIPADU.");
         } catch (IllegalArgumentException ex) {
-            anggotaTerpindai = null;
             tombolTampil.setEnabled(false);
             boxHasil.setStatus(false);
             hasilNama.setText("Gagal membaca kode");
             hasilDetail.setText(ex.getMessage());
+        } finally {
+            SwingUtilities.invokeLater(() -> {
+                inputScan.requestFocusInWindow();
+                inputScan.selectAll();
+            });
         }
-        SwingUtilities.invokeLater(() -> {
-            inputScan.requestFocusInWindow();
-            inputScan.selectAll();
-        });
     }
 
     private void pilihDanScanGambar() {
         JFileChooser fc = new JFileChooser();
-        fc.setDialogTitle("Pilih Gambar Kartu atau Barcode");
+        fc.setDialogTitle(saatBuku == null ? "Pilih Gambar Kartu atau Barcode" : "Pilih Gambar Kartu / Label Buku");
         fc.setFileFilter(new FileNameExtensionFilter("Gambar Barcode (PNG, JPG, BMP)", "png", "jpg", "jpeg", "bmp"));
         if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) {
             return;
@@ -161,11 +211,14 @@ class BarcodeScannerDialog extends JDialog {
             prosesKode(kode, "ZXing • " + file.getName());
         } catch (IllegalArgumentException | IllegalStateException ex) {
             anggotaTerpindai = null;
+            bukuTerpindai = null;
             tombolTampil.setEnabled(false);
             boxHasil.setStatus(false);
             hasilNama.setText("Barcode tidak terdeteksi");
             hasilDetail.setText(ex.getMessage());
-            statusLbl.setText("Coba gunakan file PNG hasil export kartu anggota.");
+            statusLbl.setText(saatBuku == null
+                    ? "Coba gunakan file PNG hasil export kartu anggota."
+                    : "Coba gunakan file PNG hasil export kartu anggota atau label buku.");
         }
     }
 
