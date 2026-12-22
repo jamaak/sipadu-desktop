@@ -3,15 +3,18 @@ package com.sipadu.gui;
 import com.sipadu.model.Anggota;
 import com.sipadu.model.Buku;
 import com.sipadu.model.Peminjaman;
+import com.sipadu.service.BarcodeService;
 import com.sipadu.service.PeminjamanService;
 
 import javax.swing.BoxLayout;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 import java.awt.Dimension;
 import java.awt.GridLayout;
+import java.awt.Window;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -20,6 +23,7 @@ import java.util.List;
 
 class PeminjamanPanel extends Halaman {
     private final AppContext ctx;
+    private final BarcodeService barcodeService = new BarcodeService();
     private final Ui.Combo<String> cbAnggota = new Ui.Combo<>();
     private final Ui.Combo<String> cbBuku = new Ui.Combo<>();
     private final Ui.Field tglPinjam = Ui.kolomIsi("dd-MM-yyyy");
@@ -31,14 +35,19 @@ class PeminjamanPanel extends Halaman {
     private List<Peminjaman> tampil = new ArrayList<>();
 
     PeminjamanPanel(AppContext ctx) {
-        super(null, "Peminjaman & Pengembalian", "Catat peminjaman baru dan proses pengembalian beserta perhitungan denda otomatis.", null);
+        super(null, "Peminjaman & Pengembalian",
+                "Catat peminjaman baru (manual atau scan barcode) dan proses pengembalian beserta perhitungan denda otomatis.",
+                null);
         this.ctx = ctx;
-        ringkas("Peminjaman & Pengembalian", "Catat peminjaman baru dan proses pengembalian beserta perhitungan denda otomatis.");
+        ringkas("Peminjaman & Pengembalian",
+                "Catat peminjaman baru (manual atau scan barcode) dan proses pengembalian beserta perhitungan denda otomatis.");
         tabel.ringan();
 
         Ui.Card form = new Ui.Card();
         form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
-        form.add(Ui.kiri(Ui.lbl("Peminjaman Baru", Ui.fh(18), Ui.INK)));
+        Ui.Btn pindaiBtn = new Ui.Btn("Pindai Barcode", Ui.K.SOFT, true);
+        pindaiBtn.addActionListener(e -> bukaScanner());
+        form.add(Ui.kiri(Ui.judulKartu("Peminjaman Baru", pindaiBtn)));
         JPanel pilih = new JPanel(new GridLayout(1, 2, 14, 0));
         pilih.setOpaque(false);
         for (Object[] r : new Object[][]{{"Anggota", cbAnggota}, {"Buku", cbBuku}}) {
@@ -195,17 +204,38 @@ class PeminjamanPanel extends Halaman {
         riwayat.repaint();
     }
 
-    private static void pilihSama(Ui.Combo<String> cb, String lama) {
+    private void bukaScanner() {
+        Window owner = SwingUtilities.getWindowAncestor(this);
+        BarcodeScannerDialog dialog = new BarcodeScannerDialog(owner, ctx, barcodeService,
+                anggota -> {
+                    pilihSama(cbAnggota, anggota.getId());
+                    Ui.toast(this, anggota.isBlacklist()
+                            ? "Anggota " + anggota.getId() + " dipilih (berstatus Blacklist)."
+                            : "Anggota dipilih: " + anggota.getId() + " — " + anggota.getNama() + ".",
+                            anggota.isBlacklist());
+                },
+                buku -> {
+                    if (pilihSama(cbBuku, buku.getId())) {
+                        Ui.toast(this, "Buku dipilih: " + buku.getId() + " — " + buku.getJudul() + ".", false);
+                    } else {
+                        Ui.toast(this, "Stok buku " + buku.getId() + " habis.", true);
+                    }
+                });
+        dialog.setVisible(true);
+    }
+
+    private static boolean pilihSama(Ui.Combo<String> cb, String lama) {
         if (lama == null) {
-            return;
+            return false;
         }
         String idLama = lama.split(" — ")[0];
         for (int i = 0; i < cb.getItemCount(); i++) {
             if (cb.getItemAt(i).split(" — ")[0].equals(idLama)) {
                 cb.setSelectedIndex(i);
-                return;
+                return true;
             }
         }
+        return false;
     }
 
     private static String idDari(Ui.Combo<String> cb) {

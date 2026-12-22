@@ -15,6 +15,7 @@ import com.google.zxing.common.GlobalHistogramBinarizer;
 import com.google.zxing.common.HybridBinarizer;
 import com.google.zxing.oned.Code128Writer;
 import com.sipadu.model.Anggota;
+import com.sipadu.model.Buku;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -153,6 +154,11 @@ public class BarcodeService {
         return normalisasiInputScanner(inputMentah).toUpperCase();
     }
 
+    /** Menormalisasi hasil scan menjadi format ID buku huruf kapital. */
+    public String normalisasiIdBuku(String inputMentah) {
+        return normalisasiInputScanner(inputMentah).toUpperCase();
+    }
+
     /** Mencari data anggota langsung dari string hasil pemindaian scanner. */
     public Anggota cariDariScan(AnggotaService anggotaService, String hasilScan) {
         if (anggotaService == null) {
@@ -163,5 +169,17 @@ public class BarcodeService {
             throw new IllegalArgumentException("Kode barcode kosong. Silakan pindai ulang kartu anggota.");
         }
         return anggotaService.cari(id);
+    }
+
+    /** Mencari data buku langsung dari string hasil pemindaian scanner. */
+    public Buku cariBukuDariScan(BukuService bukuService, String hasilScan) {
+        if (bukuService == null) {
+            throw new IllegalArgumentException("Layanan buku tidak tersedia.");
+        }
+        String id = normalisasiIdBuku(hasilScan);
+        if (id.isEmpty()) {
+            throw new IllegalArgumentException("Kode barcode kosong. Silakan pindai ulang label buku.");
+        }
+        return bukuService.cari(id);
     }
 }

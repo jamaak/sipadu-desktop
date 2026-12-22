@@ -1,17 +1,34 @@
 package com.sipadu.gui;
 
 import com.sipadu.model.Buku;
+import com.sipadu.service.BarcodeService;
+import com.sipadu.service.LabelBukuService;
 
+import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
+import javax.swing.JComponent;
+import javax.swing.JDialog;
+import javax.swing.JFileChooser;
 import javax.swing.JPanel;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Graphics;
+import java.awt.Window;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 
-/** Manajemen Buku (Admin): cari, tambah, ubah, hapus. */
+/** Manajemen Buku (Admin): cari, tambah, ubah, hapus, dan lihat/download label barcode. */
 class BukuPanel extends Halaman {
     private final AppContext ctx;
+    private final BarcodeService barcodeService = new BarcodeService();
+    private final LabelBukuService labelService = new LabelBukuService(barcodeService);
     private final Ui.Combo<String> jenis = Ui.pilihan("Judul", "Penulis", "Kategori");
     private final Ui.Field kata = Ui.kolomIsi("Masukkan kata kunci...");
     private final DefaultTableModel model = Ui.model("ID", "Judul / Penulis", "Kategori", "Stok tersedia",
@@ -21,10 +38,10 @@ class BukuPanel extends Halaman {
     private List<Buku> tampil = List.of();
 
     BukuPanel(AppContext ctx) {
-        super(null, "Manajemen Buku", "Kelola daftar koleksi, ketersediaan stok, dan status peminjaman buku.",
+        super(null, "Manajemen Buku", "Kelola daftar koleksi, ketersediaan stok, label barcode, dan status peminjaman buku.",
                 Ui.tombol("+ Tambah Buku", Ui.K.PRIMARY));
         this.ctx = ctx;
-        ringkas("Manajemen Buku", "Kelola daftar koleksi, ketersediaan stok, dan status peminjaman buku.");
+        ringkas("Manajemen Buku", "Kelola daftar koleksi, ketersediaan stok, label barcode, dan status peminjaman buku.");
         tabel.ringan();
         ((Ui.Btn) aksiKanan).addActionListener(e -> form(null));
 
@@ -41,9 +58,9 @@ class BukuPanel extends Halaman {
         catatan.arc = 16;
         catatan.setBorder(Ui.pad(9, 14, 16, 14));
         catatan.setLayout(new BorderLayout(10, 0));
-        javax.swing.JComponent info = new javax.swing.JComponent() {
+        JComponent info = new JComponent() {
             @Override
-            protected void paintComponent(java.awt.Graphics g) {
+            protected void paintComponent(Graphics g) {
                 java.awt.Graphics2D g2 = Ui.aa(g);
                 Icons.draw(g2, "info", 0, 1, 15, new java.awt.Color(0x7A5200));
                 g2.dispose();
@@ -51,7 +68,7 @@ class BukuPanel extends Halaman {
         };
         info.setPreferredSize(new Dimension(16, 16));
         catatan.add(info, BorderLayout.WEST);
-        javax.swing.JComponent isiCatatan = Ui.teks("Judul wajib diisi, stok tidak boleh negatif, buku yang sedang "
+        JComponent isiCatatan = Ui.teks("Judul wajib diisi, stok tidak boleh negatif, buku yang sedang "
                 + "dipinjam tidak dapat dihapus, dan buku rusak atau hilang disesuaikan manual lewat stok.");
         isiCatatan.setFont(Ui.f(13));
         isiCatatan.setForeground(new java.awt.Color(0x7A5200));
@@ -73,7 +90,7 @@ class BukuPanel extends Halaman {
         tengah.setOpaque(false);
         tengah.add(Ui.labelForm("Kata kunci"), BorderLayout.NORTH);
         tengah.add(kata, BorderLayout.CENTER);
-        JPanel aksiCari = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 4, 0));
+        JPanel aksiCari = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         aksiCari.setOpaque(false);
         aksiCari.add(cari);
         aksiCari.add(semua);
@@ -87,14 +104,16 @@ class BukuPanel extends Halaman {
         saring.add(bawah, BorderLayout.EAST);
         daftar.add(Ui.kiri(saring));
         daftar.add(Ui.kiri(Ui.kotakTabel(tabel)));
-        int[] lebar = {60, 250, 120, 100, 110, 170};
+        int[] lebar = {58, 220, 106, 90, 118, 212};
         for (int i = 0; i < lebar.length; i++) {
             tabel.getColumnModel().getColumn(i).setPreferredWidth(lebar[i]);
         }
-        tabel.lebarResponsif(new int[]{60, 0, 112, 106, 126, 124}, new int[]{52, 0, 96, 60, 104, 118});
+        tabel.lebarResponsif(new int[]{58, 0, 106, 90, 118, 212}, new int[]{50, 0, 90, 56, 100, 202});
         Ui.padaAksi(tabel, 5, (baris, tombol) -> {
             Buku b = tampil.get(baris);
             if (tombol == 0) {
+                tampilkanBarcode(b);
+            } else if (tombol == 1) {
                 form(b);
             } else {
                 hapus(b);
@@ -116,11 +135,89 @@ class BukuPanel extends Halaman {
                     new Ui.Pill(b.getKategori(), Ui.Warna.BIRU, ""), b.getStok(),
                     new Ui.Pill(dipinjam + " dipinjam", dipinjam > 0 ? Ui.Warna.KUNING : Ui.Warna.HIJAU,
                             dipinjam > 0 ? "open" : "ok"),
-                    Ui.Aksi.dari(new Ui.Act("Ubah", Ui.K.SOFT, true),
+                    Ui.Aksi.dari(new Ui.Act("Barcode", Ui.K.SOFT, true),
+                            new Ui.Act("Ubah", Ui.K.SOFT, true),
                             new Ui.Act("Hapus", Ui.K.DANGER, dipinjam == 0))});
         }
         daftar.revalidate();
         daftar.repaint();
+    }
+
+    private void tampilkanBarcode(Buku b) {
+        Window owner = SwingUtilities.getWindowAncestor(this);
+        JDialog d = new JDialog(owner, "Label Barcode Buku — " + b.getId(), JDialog.ModalityType.APPLICATION_MODAL);
+        d.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        d.setResizable(false);
+
+        JPanel root = new JPanel(new BorderLayout(0, 14));
+        root.setBackground(Ui.BG);
+        root.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+
+        Ui.Card card = new Ui.Card();
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.add(Ui.kiri(Ui.judulKartu("Label Barcode Buku", Ui.lbl("Code 128", Ui.fs(12), Ui.MUTED))));
+
+        BufferedImage pratinjau = labelService.buatGambarLabel(b, 1);
+        JComponent kanvas = new JComponent() {
+            @Override
+            public Dimension getPreferredSize() {
+                return new Dimension(pratinjau.getWidth(), pratinjau.getHeight());
+            }
+
+            @Override
+            public Dimension getMinimumSize() {
+                return getPreferredSize();
+            }
+
+            @Override
+            public Dimension getMaximumSize() {
+                return getPreferredSize();
+            }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                g.drawImage(pratinjau, 0, 0, null);
+            }
+        };
+        card.add(Ui.kiri(kanvas));
+        card.add(Ui.jarak(12));
+        JComponent ket = Ui.teks("Tempelkan label ini pada sampul atau punggung buku untuk dipindai saat peminjaman.");
+        ket.setFont(Ui.f(12.5f));
+        ket.setForeground(Ui.MUTED);
+        card.add(Ui.kiri(ket));
+
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        footer.setOpaque(false);
+        Ui.Btn tutupBtn = Ui.tombol("Tutup", Ui.K.GHOST);
+        Ui.Btn downloadBtn = Ui.tombol("Download Label (PNG)", Ui.K.PRIMARY);
+        footer.add(tutupBtn);
+        footer.add(downloadBtn);
+
+        tutupBtn.addActionListener(e -> d.dispose());
+        downloadBtn.addActionListener(e -> {
+            JFileChooser fc = new JFileChooser();
+            fc.setDialogTitle("Simpan Label Barcode Buku (PNG)");
+            fc.setFileFilter(new FileNameExtensionFilter("Gambar PNG (*.png)", "png"));
+            fc.setSelectedFile(new File(labelService.namaFileDefault(b)));
+            if (fc.showSaveDialog(d) != JFileChooser.APPROVE_OPTION) {
+                return;
+            }
+            try {
+                Path hasil = labelService.exportPng(b, fc.getSelectedFile().toPath());
+                Ui.toast(d.getRootPane(), "Label tersimpan: " + hasil.getFileName() + ".", false);
+            } catch (IllegalArgumentException | IllegalStateException ex) {
+                Ui.toast(d.getRootPane(), ex.getMessage(), true);
+            }
+        });
+
+        root.add(card, BorderLayout.CENTER);
+        root.add(footer, BorderLayout.SOUTH);
+        d.setContentPane(root);
+        d.getRootPane().registerKeyboardAction(e -> d.dispose(), KeyStroke.getKeyStroke("ESCAPE"),
+                JComponent.WHEN_IN_FOCUSED_WINDOW);
+        d.pack();
+        d.setLocationRelativeTo(owner);
+        d.setVisible(true);
     }
 
     private void form(Buku lama) {
