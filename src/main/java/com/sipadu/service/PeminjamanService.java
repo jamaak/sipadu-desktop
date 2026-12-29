@@ -17,7 +17,6 @@ public class PeminjamanService {
     private final PeminjamanRepository repo;
     private final AnggotaRepository anggotaRepo;
     private final BukuRepository bukuRepo;
-    private int urut = 0;
 
     public PeminjamanService(PeminjamanRepository repo, AnggotaRepository anggotaRepo, BukuRepository bukuRepo) {
         this.repo = repo;
@@ -41,6 +40,9 @@ public class PeminjamanService {
         if (a.isBlacklist()) {
             throw new IllegalStateException("Anggota di-blacklist, tidak boleh meminjam.");
         }
+        if (!a.isAktif()) {
+            throw new IllegalStateException("Anggota berstatus nonaktif, tidak boleh meminjam.");
+        }
         if (repo.jumlahAktif(a.getId()) >= Anggota.MAX_PINJAM) {
             throw new IllegalStateException("Limit pinjaman tercapai (maks " + Anggota.MAX_PINJAM + " buku).");
         }
@@ -54,7 +56,8 @@ public class PeminjamanService {
             throw new IllegalStateException("Stok buku habis.");
         }
         b.setStok(b.getStok() - 1);
-        Peminjaman p = new Peminjaman(++urut, a, b, tanggal, LAMA_PINJAM);
+        bukuRepo.sinkronCsv();
+        Peminjaman p = new Peminjaman(repo.buatIdBerikutnya(), a, b, tanggal, LAMA_PINJAM);
         repo.simpan(p);
         return p;
     }
@@ -71,7 +74,10 @@ public class PeminjamanService {
         p.getBuku().setStok(p.getBuku().getStok() + 1);
         if (hari > BATAS_BLACKLIST) {
             p.getAnggota().setBlacklist(true);
+            anggotaRepo.sinkronCsv();
         }
+        bukuRepo.sinkronCsv();
+        repo.sinkronCsv();
         return p;
     }
 

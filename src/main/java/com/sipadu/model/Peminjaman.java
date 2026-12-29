@@ -13,11 +13,18 @@ public class Peminjaman {
     private int denda;
 
     public Peminjaman(int id, Anggota anggota, Buku buku, LocalDate tglPinjam, int lamaHari) {
+        this(id, anggota, buku, tglPinjam, tglPinjam.plusDays(lamaHari), null, 0);
+    }
+
+    public Peminjaman(int id, Anggota anggota, Buku buku, LocalDate tglPinjam,
+                      LocalDate tglJatuhTempo, LocalDate tglKembali, int denda) {
         this.id = id;
         this.anggota = anggota;
         this.buku = buku;
         this.tglPinjam = tglPinjam;
-        this.tglJatuhTempo = tglPinjam.plusDays(lamaHari);
+        this.tglJatuhTempo = tglJatuhTempo;
+        this.tglKembali = tglKembali;
+        this.denda = Math.max(0, denda);
     }
 
     public int getId() {
