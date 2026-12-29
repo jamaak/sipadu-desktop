@@ -24,6 +24,41 @@ public class PeminjamanService {
         this.bukuRepo = bukuRepo;
     }
 
+    private ReservasiService reservasi;
+
+    public void setReservasi(ReservasiService reservasi) {
+        this.reservasi = reservasi;
+    }
+
+    /** Alasan pinjaman tidak bisa diperpanjang, atau null jika boleh. */
+    public String alasanTolakPerpanjang(Peminjaman p) {
+        if (!p.isAktif()) {
+            return "Buku sudah dikembalikan.";
+        }
+        if (p.isTerlambat(LocalDate.now())) {
+            return "Pinjaman terlambat tidak bisa diperpanjang.";
+        }
+        if (p.getTglJatuhTempo().isAfter(p.getTglPinjam().plusDays(LAMA_PINJAM))) {
+            return "Pinjaman sudah pernah diperpanjang (maksimal 1 kali).";
+        }
+        if (p.getAnggota().isBlacklist() || !p.getAnggota().isAktif()) {
+            return "Anggota blacklist atau nonaktif.";
+        }
+        if (reservasi != null && !reservasi.antrean(p.getBuku().getId()).isEmpty()) {
+            return "Buku sedang direservasi anggota lain.";
+        }
+        return null;
+    }
+
+    public void perpanjang(Peminjaman p) {
+        String alasan = alasanTolakPerpanjang(p);
+        if (alasan != null) {
+            throw new IllegalStateException(alasan);
+        }
+        p.setTglJatuhTempo(p.getTglJatuhTempo().plusDays(LAMA_PINJAM));
+        repo.sinkronCsv();
+    }
+
     public Peminjaman pinjam(String idAnggota, String idBuku) {
         return pinjam(idAnggota, idBuku, LocalDate.now());
     }
@@ -55,10 +90,16 @@ public class PeminjamanService {
         if (b.getStok() <= 0) {
             throw new IllegalStateException("Stok buku habis.");
         }
+        if (reservasi != null && !reservasi.bolehPinjam(a.getId(), b)) {
+            throw new IllegalStateException("Stok buku ini disimpan untuk antrean reservasi.");
+        }
         b.setStok(b.getStok() - 1);
         bukuRepo.sinkronCsv();
         Peminjaman p = new Peminjaman(repo.buatIdBerikutnya(), a, b, tanggal, LAMA_PINJAM);
         repo.simpan(p);
+        if (reservasi != null) {
+            reservasi.hapus(a.getId(), b.getId());
+        }
         return p;
     }
 

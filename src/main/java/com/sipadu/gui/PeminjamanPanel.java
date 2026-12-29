@@ -30,6 +30,7 @@ class PeminjamanPanel extends Halaman {
     private final Ui.Tabel tabel = Ui.tabel(model);
     private final Ui.Card riwayat = new Ui.Card();
     private List<Peminjaman> tampil = new ArrayList<>();
+    private final Ui.Card antrean = new Ui.Card();
 
     PeminjamanPanel(AppContext ctx) {
         super(null, "Peminjaman & Pengembalian", "Catat peminjaman baru dan proses pengembalian beserta perhitungan denda otomatis.", null);
@@ -142,13 +143,22 @@ class PeminjamanPanel extends Halaman {
         riwayat.add(Ui.kiri(Ui.lbl("Riwayat Peminjaman", Ui.fh(18), Ui.INK)));
         riwayat.add(Ui.jarak(14));
         riwayat.add(Ui.kiri(Ui.kotakTabel(tabel)));
-        int[] lebar = {220, 100, 100, 150, 80, 120};
+        int[] lebar = {200, 96, 96, 140, 72, 200};
         for (int i = 0; i < lebar.length; i++) {
             tabel.getColumnModel().getColumn(i).setPreferredWidth(lebar[i]);
         }
-        tabel.lebarResponsif(new int[]{0, 118, 100, 136, 78, 106}, new int[]{0, 90, 90, 126, 68, 106});
-        Ui.padaAksi(tabel, 5, (baris, tombol) -> kembalikan(tampil.get(baris)));
+        tabel.lebarResponsif(new int[]{0, 96, 94, 148, 68, 196}, new int[]{0, 84, 84, 120, 64, 190});
+        Ui.padaAksi(tabel, 5, (baris, tombol) -> {
+            if (tombol == 0) {
+                kembalikan(tampil.get(baris));
+            } else {
+                perpanjang(tampil.get(baris));
+            }
+        });
         tambah(riwayat);
+        antrean.setLayout(new BoxLayout(antrean, BoxLayout.Y_AXIS));
+        tambah(Ui.jarakKomponen(10));
+        tambah(antrean);
         selesai();
         refresh();
     }
@@ -193,11 +203,61 @@ class PeminjamanPanel extends Halaman {
             model.addRow(new Object[]{new Ui.Dua(p.getAnggota().getNama() + " (" + p.getAnggota().getId() + ")",
                     p.getBuku().getJudul()), p.getTglPinjam().format(Ui.TGL), p.getTglJatuhTempo().format(Ui.TGL),
                     status, Ui.rp(PeminjamanService.estimasiDenda(p)),
-                    p.isAktif() ? Ui.Aksi.dari(new Ui.Act("Kembalikan",
-                            telat ? Ui.K.DANGER_SOLID : Ui.K.PRIMARY, true)) : Ui.Aksi.dari()});
+                    aksi(p, telat)});
         }
+        isiAntrean();
         riwayat.revalidate();
         riwayat.repaint();
+    }
+
+    private Object aksi(Peminjaman p, boolean telat) {
+        if (!p.isAktif()) {
+            return Ui.Aksi.dari();
+        }
+        Ui.Act kembali = new Ui.Act("Kembalikan", telat ? Ui.K.DANGER_SOLID : Ui.K.PRIMARY, true);
+        return ctx.peminjaman.alasanTolakPerpanjang(p) != null ? Ui.Aksi.dari(kembali)
+                : Ui.Aksi.dari(kembali, new Ui.Act("Perpanjang", Ui.K.GHOST, true));
+    }
+
+    private void perpanjang(Peminjaman p) {
+        try {
+            ctx.peminjaman.perpanjang(p);
+            refresh();
+            Ui.toast(this, "Diperpanjang. Jatuh tempo baru " + Ui.tgl(p.getTglJatuhTempo()) + ".", false);
+        } catch (IllegalStateException e) {
+            Ui.toast(this, e.getMessage(), true);
+        }
+    }
+
+    private void isiAntrean() {
+        antrean.removeAll();
+        antrean.add(Ui.kiri(Ui.lbl("Antrean Reservasi", Ui.fh(18), Ui.INK)));
+        antrean.add(Ui.jarak(8));
+        var daftar = ctx.reservasi.semua();
+        if (daftar.isEmpty()) {
+            antrean.add(Ui.kiri(Ui.lbl("Belum ada reservasi.", Ui.f(13), Ui.MUTED)));
+        }
+        for (var r : daftar) {
+            Buku b = ctx.buku.semua().stream().filter(x -> x.getId().equals(r.idBuku())).findFirst().orElseThrow();
+            int nomor = ctx.reservasi.antrean(r.idBuku()).indexOf(r) + 1;
+            String nama = ctx.anggota.semua().stream().filter(a -> a.getId().equals(r.idAnggota()))
+                    .map(Anggota::getNama).findFirst().orElse(r.idAnggota());
+            JPanel baris = new JPanel(new java.awt.BorderLayout(12, 0));
+            baris.setOpaque(false);
+            baris.add(Ui.lbl(b.getJudul() + ": antrean " + nomor + ", " + nama + " (" + r.idAnggota() + ")"
+                    + (b.getStok() >= nomor ? ", buku siap dipinjam" : ""), Ui.f(13), Ui.TEXT));
+            Ui.Btn batal = new Ui.Btn("Batalkan", Ui.K.GHOST, true);
+            batal.addActionListener(e -> {
+                ctx.reservasi.hapus(r.idAnggota(), r.idBuku());
+                refresh();
+            });
+            baris.add(batal, java.awt.BorderLayout.EAST);
+            baris.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+            antrean.add(Ui.kiri(baris));
+            antrean.add(Ui.jarak(6));
+        }
+        antrean.revalidate();
+        antrean.repaint();
     }
 
     private static void pilihSama(Ui.Combo<String> cb, String lama) {
@@ -270,7 +330,7 @@ class PeminjamanPanel extends Halaman {
                 if (p.getAnggota().isBlacklist()) {
                     pesan += "\n\nAnggota otomatis masuk daftar blacklist.";
                 }
-                Ui.Card merah = new Ui.Card(new java.awt.Color(0xFDECEA), Ui.MERAH);
+                Ui.Card merah = new Ui.Card(Ui.latar(0xFDECEA), Ui.MERAH);
                 merah.arc = 14;
                 merah.setBorder(Ui.pad(12, 16, 16, 16));
                 merah.setLayout(new java.awt.BorderLayout());

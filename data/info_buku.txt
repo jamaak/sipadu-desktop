@@ -1,0 +1,9 @@
+# judul|tahun terbit|deskripsi  (boleh diubah dan ditambah, satu buku per baris)
+Laskar Pelangi|2005|Kisah sepuluh anak di Belitung yang berjuang tetap bersekolah di tengah keterbatasan, penuh cerita persahabatan dan mimpi.
+Bumi Manusia|1980|Kisah Minke, pemuda pribumi terpelajar di masa kolonial, dan Annelies, yang berhadapan dengan ketidakadilan hukum penjajah.
+Negeri 5 Menara|2009|Perjalanan Alif menimba ilmu di pondok pesantren bersama lima sahabatnya, berbekal semangat bahwa kesungguhan membawa keberhasilan.
+Sejarah Indonesia Modern|1981 (edisi asli bahasa Inggris)|Uraian sejarah Indonesia sejak sekitar tahun 1200, mencakup kerajaan, masa kolonial, kemerdekaan, dan sesudahnya.
+Pemrograman Java Dasar||Pengantar bahasa Java: variabel, percabangan, perulangan, serta dasar pemrograman berorientasi objek.
+Algoritma dan Struktur Data||Pembahasan cara menyusun algoritma dan mengatur data agar program bekerja dengan efisien.
+Basis Data untuk Pemula||Pengenalan konsep basis data, perancangan tabel dan relasi, serta dasar pengelolaan data.
+Ekonomi Dasar||Pengantar konsep ekonomi seperti permintaan, penawaran, pasar, dan kebijakan.

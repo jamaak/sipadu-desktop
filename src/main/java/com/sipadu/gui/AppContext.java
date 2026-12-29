@@ -31,6 +31,7 @@ final class AppContext {
     final AnggotaService anggota;
     final KunjunganService kunjungan;
     final PeminjamanService peminjaman;
+    final com.sipadu.service.ReservasiService reservasi;
     final LaporanService laporan;
     final PenyimpananCsv csv;
 
@@ -63,6 +64,10 @@ final class AppContext {
         ).toList());
 
         isiDataAwal(bukuRepo, anggotaRepo, pinjamRepo, kunjunganRepo);
+
+        reservasi = new com.sipadu.service.ReservasiService(
+                config.getPeminjamanCsv().resolveSibling("reservasi.csv"), anggotaRepo, bukuRepo, pinjamRepo);
+        peminjaman.setReservasi(reservasi);
     }
 
     private void isiDataAwal(BukuRepository bukuRepo, AnggotaRepository anggotaRepo,

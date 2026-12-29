@@ -247,11 +247,11 @@ class BarcodeScannerDialog extends JDialog {
                 bg = Ui.ALT;
                 border = Ui.LINE;
             } else if (sukses) {
-                bg = new Color(0xECFDF5);
-                border = new Color(0xA7F3D0);
+                bg = Ui.latar(0xECFDF5);
+                border = Ui.latar(0xA7F3D0);
             } else {
-                bg = new Color(0xFEF2F2);
-                border = new Color(0xFECACA);
+                bg = Ui.latar(0xFEF2F2);
+                border = Ui.latar(0xFECACA);
             }
             g2.setColor(bg);
             g2.fill(new RoundRectangle2D.Double(0, 0, w, h, 14, 14));

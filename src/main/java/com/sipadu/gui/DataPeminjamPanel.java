@@ -43,7 +43,7 @@ class DataPeminjamPanel extends Halaman {
     private final Kecil cTerlambat = new Kecil("Total Terlambat", "Orang", "Membutuhkan tindakan teguran/denda",
             "warn", Ui.MERAH);
     private final Kecil cHariIni = new Kecil("Jatuh Tempo Hari Ini", "Buku", "Batas akhir 23:59",
-            "cal", new Color(0x7A5200));
+            "cal", Ui.tinta(0x7A5200));
     private final Kecil cAktif = new Kecil("Sedang Dipinjam", "Buku", "Total sirkulasi aktif seluruh unit",
             "book", Ui.BLUE);
     private final javax.swing.JLabel info = Ui.lbl(" ", Ui.f(13), Ui.MUTED);
@@ -181,15 +181,15 @@ class DataPeminjamPanel extends Halaman {
 
         kotakPeringatan.removeAll();
         if (!terlambat.isEmpty()) {
-            Ui.Card p = new Ui.Card(new Color(0xFFF3D1), new Color(0xF2D58A));
+            Ui.Card p = new Ui.Card(Ui.latar(0xFFF3D1), Ui.latar(0xF2D58A));
             p.setLayout(new BorderLayout(14, 0));
             p.setBorder(Ui.pad(12, 20, 20, 20));
             JPanel t = Ui.kolom();
-            t.add(Ui.kiri(Ui.lbl("Peringatan Keterlambatan Sirkulasi", Ui.fh(16), new Color(0x6B5200))));
+            t.add(Ui.kiri(Ui.lbl("Peringatan Keterlambatan Sirkulasi", Ui.fh(16), Ui.tinta(0x6B5200))));
             t.add(Ui.jarak(4));
             JComponent isi = Ui.teks("Terdapat " + terlambat.size() + " peminjaman aktif yang melewati batas "
                     + "tempo pengembalian. Tindak lanjuti agar inventaris segera kembali.");
-            isi.setForeground(new Color(0x6B5200));
+            isi.setForeground(Ui.tinta(0x6B5200));
             t.add(Ui.kiri(isi));
             p.add(t, BorderLayout.CENTER);
             kotakPeringatan.add(p);
@@ -310,7 +310,7 @@ class DataPeminjamPanel extends Halaman {
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = Ui.aa(g);
             int w = getWidth() - 1, h = getHeight() - 8;
-            g2.setColor(Color.WHITE);
+            g2.setColor(Ui.CARD);
             g2.fill(new RoundRectangle2D.Double(0, 0, w, h, 18, 18));
             g2.setColor(Ui.LINE);
             g2.draw(new RoundRectangle2D.Double(0, 0, w, h, 18, 18));

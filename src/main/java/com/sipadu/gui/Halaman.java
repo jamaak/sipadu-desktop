@@ -13,15 +13,14 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 
-/** Halaman dengan pita judul gradien di belakang judul, seperti body::before pada tema Electron. */
+/** Halaman gulir dengan judul bagian di atas latar terang. */
 abstract class Halaman extends JScrollPane implements Refreshable {
     private final Isi isi = new Isi();
-    private final Pita judulBaris = new Pita();
+    private final JPanel judulBaris = new JPanel(new BorderLayout(20, 0));
     protected final JComponent aksiKanan;
 
     Halaman(String eyebrow, String judul, String sub, JComponent kanan) {
@@ -36,15 +35,14 @@ abstract class Halaman extends JScrollPane implements Refreshable {
 
         JPanel teks = Ui.kolom();
         if (eyebrow != null) {
-            teks.add(Ui.kiri(Ui.lbl(eyebrow, Ui.fs(12), Ui.GOLD_SOFT)));
+            teks.add(Ui.kiri(Ui.lbl(eyebrow, Ui.fs(13), Ui.AKSEN)));
             teks.add(Ui.jarak(6));
         }
-        teks.add(Ui.kiri(Ui.lbl(judul, Ui.fh(28), Color.WHITE)));
+        teks.add(Ui.kiri(Ui.lbl(judul, Ui.fh(28), Ui.INK)));
         teks.add(Ui.jarak(6));
-        teks.add(Ui.kiri(Ui.lbl(sub, Ui.f(14), new Color(0xEAF0FF))));
+        teks.add(Ui.kiri(Ui.lbl(sub, Ui.f(14), Ui.MUTED)));
         judulBaris.setOpaque(false);
-        judulBaris.setBorder(BorderFactory.createEmptyBorder(22, 24, 22, 24));
-        judulBaris.hiasan = kanan == null;
+        judulBaris.setBorder(BorderFactory.createEmptyBorder());
         judulBaris.add(teks, BorderLayout.CENTER);
         if (kanan != null) {
             JPanel k = new JPanel(new java.awt.GridBagLayout());
@@ -64,7 +62,6 @@ abstract class Halaman extends JScrollPane implements Refreshable {
         ket.setForeground(Ui.TEXT);
         ket.setFont(Ui.f(14));
         teks.add(Ui.kiri(ket));
-        judulBaris.polos = true;
         judulBaris.remove(0);
         judulBaris.add(teks, BorderLayout.CENTER, 0);
         judulBaris.setBorder(BorderFactory.createEmptyBorder());
@@ -77,38 +74,17 @@ abstract class Halaman extends JScrollPane implements Refreshable {
         isi.add(Box.createRigidArea(new Dimension(0, 4)));
     }
 
-    void selesai() {
-        isi.add(Box.createVerticalGlue());
+    /** Membuat latar halaman tembus pandang agar foto di belakangnya terlihat. */
+    void tembus() {
+        setOpaque(false);
+        getViewport().setOpaque(false);
+        getViewport().setScrollMode(javax.swing.JViewport.SIMPLE_SCROLL_MODE);
+        isi.setOpaque(false);
+        getVerticalScrollBar().setOpaque(false);
     }
 
-    /** Pita judul gradien dengan tiga "punggung buku" di kanan. */
-    private static final class Pita extends JPanel {
-        boolean polos;
-        boolean hiasan;
-
-        Pita() {
-            super(new BorderLayout(20, 0));
-        }
-
-        @Override
-        protected void paintComponent(Graphics g) {
-            if (polos) {
-                return;
-            }
-            Graphics2D g2 = Ui.aa(g);
-            int w = getWidth(), h = getHeight();
-            g2.setPaint(new GradientPaint(0, 0, Ui.INK, w, 0, Ui.BLUE));
-            g2.fillRoundRect(0, 0, w, h, 24, 24);
-            if (hiasan) {
-                Color[] c = {Ui.GOLD, Ui.VIOLET, new Color(0x0F8B8D)};
-                int[] t = {32, 24, 48};
-                for (int i = 0; i < 3; i++) {
-                    g2.setColor(c[i]);
-                    g2.fillRoundRect(w - 56 + i * 12, (h - t[i]) / 2, 8, t[i], 4, 4);
-                }
-            }
-            g2.dispose();
-        }
+    void selesai() {
+        isi.add(Box.createVerticalGlue());
     }
 
     private static final class Isi extends JPanel implements Scrollable {
@@ -161,7 +137,7 @@ abstract class Halaman extends JScrollPane implements Refreshable {
     private static final class TipisUI extends BasicScrollBarUI {
         @Override
         protected void configureScrollBarColors() {
-            thumbColor = new Color(0xB9C3E0);
+            thumbColor = Ui.gelap ? Ui.LINE : new Color(0xB9C3E0);
             trackColor = Ui.BG;
         }
 

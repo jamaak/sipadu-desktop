@@ -67,25 +67,74 @@ import java.util.function.Supplier;
 /** Tema & komponen visual SIPADU (disamakan dengan tampilan versi Electron "Ruang Baca Malam"). */
 final class Ui {
     // ---- palet warna (dari theme.css versi Electron) ----
-    static final Color INK = new Color(0x0E1A3D);
+    // Warna yang sama di kedua mode (isian pekat).
+    static final Color GELAP = new Color(0x0E1A3D);
     static final Color NAVY = new Color(0x1A2A8A);
-    static final Color BLUE = new Color(0x2347D6);
+    static final Color BLUE = new Color(0x0077CC);
     static final Color VIOLET = new Color(0x5B3FE0);
-    static final Color GOLD = new Color(0xF2B01E);
+    static final Color GOLD = new Color(0xFFC107);
     static final Color GOLD_SOFT = new Color(0xFFD36B);
     static final Color TEAL = new Color(0x0A6E70);
-    static final Color BG = new Color(0xEEF1F8);
-    static final Color LINE = new Color(0xD9E0F1);
-    static final Color MUTED = new Color(0x56617A);
-    static final Color TEXT = new Color(0x1B2540);
-    static final Color ALT = new Color(0xF4F6FD);
-    static final Color HOVER = new Color(0xF1F4FD);
-    static final Color SELECT = new Color(0xE3E9FF);
-    static final Color SOFT_BLUE = new Color(0xEAF1FF);
-    static final Color SIDE_TEXT = new Color(0xB6C3F2);
-    static final Color SIDE_LABEL = new Color(0x7384CC);
-    static final Color HIJAU = new Color(0x0B6B3A);
-    static final Color MERAH = new Color(0xB42318);
+
+    // Warna yang mengikuti mode terang/gelap; diisi oleh pakaiTema().
+    static boolean gelap;
+    static Color INK, TEXT, MUTED, AKSEN, HIJAU, MERAH, BG, CARD, LINE, ALT, HOVER, SELECT;
+
+    private static final java.util.prefs.Preferences PREF =
+            java.util.prefs.Preferences.userRoot().node("sipadu");
+
+    static {
+        pakaiTema(PREF.getBoolean("modeGelap", false));
+    }
+
+    static void pakaiTema(boolean g) {
+        gelap = g;
+        INK = warna(0x0E1A3D, 0xF1F5F9);
+        TEXT = warna(0x1B2540, 0xE2E8F0);
+        MUTED = warna(0x56617A, 0x9FACC0);
+        AKSEN = warna(0x0077CC, 0x4DB5FF);
+        HIJAU = warna(0x0B6B3A, 0x6EE7A8);
+        MERAH = warna(0xB42318, 0xFF9B91);
+        BG = warna(0xFFFFFF, 0x0F1624);
+        CARD = warna(0xFFFFFF, 0x182234);
+        LINE = warna(0xE4E7EF, 0x2C3A52);
+        ALT = warna(0xF4F6FD, 0x1D293D);
+        HOVER = warna(0xF1F4FD, 0x23314A);
+        SELECT = warna(0xE3E9FF, 0x2A3F66);
+        for (String k : new String[]{"Panel", "OptionPane"}) {
+            javax.swing.UIManager.put(k + ".background", new javax.swing.plaf.ColorUIResource(CARD));
+        }
+        javax.swing.UIManager.put("OptionPane.messageForeground", new javax.swing.plaf.ColorUIResource(TEXT));
+    }
+
+    static void gantiTema() {
+        pakaiTema(!gelap);
+        PREF.putBoolean("modeGelap", gelap);
+    }
+
+    private static Color warna(int terang, int malam) {
+        return new Color(gelap ? malam : terang);
+    }
+
+    /** Latar lembut (hijau/merah/kuning muda): di mode gelap menjadi versi pekat dengan rona sama. */
+    static Color latar(int rgb) {
+        Color c = new Color(rgb);
+        if (!gelap) {
+            return c;
+        }
+        float[] h = Color.RGBtoHSB(c.getRed(), c.getGreen(), c.getBlue(), null);
+        return Color.getHSBColor(h[0], Math.min(0.55f, h[1] * 4), 0.25f);
+    }
+
+    /** Teks berwarna di atas latar lembut: diterangkan di mode gelap. */
+    static Color tinta(int rgb) {
+        Color c = new Color(rgb);
+        if (!gelap) {
+            return c;
+        }
+        float[] h = Color.RGBtoHSB(c.getRed(), c.getGreen(), c.getBlue(), null);
+        return Color.getHSBColor(h[0], h[1] * 0.45f, 0.97f);
+    }
 
     static final DateTimeFormatter TGL = DateTimeFormatter.ofPattern("dd-MM-yyyy");
     static final DateTimeFormatter WAKTU = DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm");
@@ -192,7 +241,7 @@ final class Ui {
     // KARTU
     // =====================================================================
     static class Card extends JPanel {
-        Color isi = Color.WHITE;
+        Color isi = CARD;
         Color garis = LINE;
         int arc = 20;
 
@@ -258,6 +307,7 @@ final class Ui {
         private boolean hover;
         private final boolean mungil;
         String ikon;
+        int arc = 12;
 
         Btn(String teks, K jenis) {
             this(teks, jenis, false);
@@ -309,7 +359,7 @@ final class Ui {
                 g2.setComposite(AlphaComposite.SrcOver.derive(0.4f));
             }
             int dy = getModel().isPressed() ? 1 : 0;
-            RoundRectangle2D r = new RoundRectangle2D.Double(0, dy, w, h - 1, 12, 12);
+            RoundRectangle2D r = new RoundRectangle2D.Double(0, dy, w, h - 1, arc, arc);
             Color teks;
             switch (jenis) {
                 case PRIMARY -> {
@@ -320,17 +370,17 @@ final class Ui {
                 case GOLD -> {
                     g2.setColor(GOLD);
                     g2.fill(r);
-                    teks = INK;
+                    teks = GELAP;
                 }
                 case SOFT -> {
-                    g2.setColor(new Color(0xEAF0FF));
+                    g2.setColor(latar(0xEAF0FF));
                     g2.fill(r);
-                    teks = new Color(0x244DE3);
+                    teks = tinta(0x244DE3);
                 }
                 case DANGER -> {
-                    g2.setColor(new Color(0xFFF0F0));
+                    g2.setColor(latar(0xFFF0F0));
                     g2.fill(r);
-                    teks = new Color(0xC24141);
+                    teks = tinta(0xC24141);
                 }
                 case DANGER_SOLID -> {
                     g2.setColor(new Color(0xBA1A1A));
@@ -338,10 +388,10 @@ final class Ui {
                     teks = Color.WHITE;
                 }
                 default -> {
-                    g2.setColor(Color.WHITE);
+                    g2.setColor(CARD);
                     g2.fill(r);
                     g2.setColor(hover && isEnabled() ? GOLD : LINE);
-                    g2.draw(new RoundRectangle2D.Double(0.5, dy + 0.5, w - 1, h - 2, 12, 12));
+                    g2.draw(new RoundRectangle2D.Double(0.5, dy + 0.5, w - 1, h - 2, arc, arc));
                     teks = TEXT;
                 }
             }
@@ -360,7 +410,7 @@ final class Ui {
             g2.drawString(getText(), tx + geser, dy + (h + fm.getAscent() - fm.getDescent()) / 2f - 0.5f);
             if (isFocusOwner()) {
                 g2.setStroke(new java.awt.BasicStroke(2f));
-                g2.setColor(jenis == K.PRIMARY ? Color.WHITE : jenis == K.GOLD ? INK : BLUE);
+                g2.setColor(jenis == K.PRIMARY ? Color.WHITE : jenis == K.GOLD ? GELAP : AKSEN);
                 g2.draw(new RoundRectangle2D.Double(3, 3, w - 7, h - 7, 9, 9));
             }
             g2.dispose();
@@ -382,7 +432,7 @@ final class Ui {
             g2.setColor(new Color(35, 71, 214, 50));
             g2.fill(new RoundRectangle2D.Double(0, 0, w, h, 14, 14));
         }
-        g2.setColor(c.isEditable() ? Color.WHITE : new Color(0xF5F7FC));
+        g2.setColor(c.isEditable() ? CARD : ALT);
         g2.fill(new RoundRectangle2D.Double(2, 2, w - 4, h - 4, 12, 12));
         g2.setColor(fokus ? BLUE : LINE);
         g2.draw(new RoundRectangle2D.Double(2.5, 2.5, w - 5, h - 5, 12, 12));
@@ -442,8 +492,8 @@ final class Ui {
         t.setOpaque(false);
         t.setFont(f(14));
         t.setForeground(TEXT);
-        t.setCaretColor(BLUE);
-        t.setSelectionColor(new Color(0xCFD9FF));
+        t.setCaretColor(AKSEN);
+        t.setSelectionColor(latar(0xCFD9FF));
         t.setSelectedTextColor(INK);
         t.setBorder(BorderFactory.createEmptyBorder(11, 16, 11, 16));
         t.addFocusListener(new FocusAdapter() {
@@ -479,14 +529,14 @@ final class Ui {
             setOpaque(false);
             setFont(f(14));
             setForeground(TEXT);
-            setBackground(Color.WHITE);
+            setBackground(CARD);
             setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 0));
             setRenderer((JList<? extends E> list, E value, int index, boolean sel, boolean fokus) -> {
                 JLabel l = new JLabel(value == null ? "" : value.toString());
                 l.setFont(f(14));
                 l.setOpaque(index >= 0);
                 l.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
-                l.setBackground(sel ? SELECT : Color.WHITE);
+                l.setBackground(sel ? SELECT : CARD);
                 l.setForeground(TEXT);
                 return l;
             });
@@ -497,7 +547,7 @@ final class Ui {
         protected void paintComponent(Graphics g) {
             Graphics2D g2 = aa(g);
             int w = getWidth(), h = getHeight();
-            g2.setColor(Color.WHITE);
+            g2.setColor(CARD);
             g2.fill(new RoundRectangle2D.Double(2, 2, w - 4, h - 4, 12, 12));
             g2.setColor(hasFocus() ? BLUE : LINE);
             g2.draw(new RoundRectangle2D.Double(2.5, 2.5, w - 5, h - 5, 12, 12));
@@ -617,7 +667,7 @@ final class Ui {
             setRowHeight(56);
             setShowVerticalLines(false);
             setShowHorizontalLines(true);
-            setGridColor(new Color(0xE7ECF5));
+            setGridColor(LINE);
             setIntercellSpacing(new Dimension(0, 1));
             setFillsViewportHeight(false);
             setAutoCreateRowSorter(true);
@@ -626,7 +676,7 @@ final class Ui {
             setSelectionForeground(INK);
             setFont(f(14));
             setForeground(TEXT);
-            setBackground(Color.WHITE);
+            setBackground(CARD);
             setFocusable(false);
             setRowSelectionAllowed(false);
             getTableHeader().setReorderingAllowed(false);
@@ -638,7 +688,7 @@ final class Ui {
                     l.setFont(fb(11));
                     l.setForeground(Color.WHITE);
                     l.setOpaque(true);
-                    l.setBackground(INK);
+                    l.setBackground(GELAP);
                     l.setBorder(BorderFactory.createEmptyBorder(0, 16, 0, 12));
                     return l;
                 }
@@ -687,7 +737,7 @@ final class Ui {
                 l.setFont(fs(12));
                 l.setForeground(INK);
                 l.setOpaque(true);
-                l.setBackground(new Color(0xF5F7FC));
+                l.setBackground(ALT);
                 l.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, LINE));
                 l.setBorder(BorderFactory.createCompoundBorder(l.getBorder(),
                         BorderFactory.createEmptyBorder(0, 12, 0, 12)));
@@ -741,7 +791,7 @@ final class Ui {
         @Override
         public Component prepareRenderer(TableCellRenderer renderer, int row, int column) {
             Component c = super.prepareRenderer(renderer, row, column);
-            c.setBackground(row == hover ? HOVER : (!terang && row % 2 == 1 ? ALT : Color.WHITE));
+            c.setBackground(row == hover ? HOVER : (!terang && row % 2 == 1 ? ALT : CARD));
             return c;
         }
 
@@ -830,11 +880,11 @@ final class Ui {
 
     static Color latarPill(Warna w) {
         return switch (w) {
-            case MERAH -> new Color(0xFFE1DC);
-            case HIJAU -> new Color(0xD6F5E3);
-            case KUNING -> new Color(0xFFEFC2);
-            case ABU -> new Color(0xE9EDF5);
-            default -> new Color(0xE3E9FB);
+            case MERAH -> latar(0xFFE1DC);
+            case HIJAU -> latar(0xD6F5E3);
+            case KUNING -> latar(0xFFEFC2);
+            case ABU -> latar(0xE9EDF5);
+            default -> latar(0xE3E9FB);
         };
     }
 
@@ -842,9 +892,9 @@ final class Ui {
         return switch (w) {
             case MERAH -> MERAH;
             case HIJAU -> HIJAU;
-            case KUNING -> new Color(0x8A5A00);
+            case KUNING -> tinta(0x8A5A00);
             case ABU -> MUTED;
-            default -> new Color(0x1B35A8);
+            default -> tinta(0x1B35A8);
         };
     }
 
@@ -878,13 +928,13 @@ final class Ui {
             if (terang) {
                 boolean adaIkon = nilai.ikon() == null || !nilai.ikon().isEmpty();
                 String ikon = nilai.ikon() != null ? nilai.ikon() : nilai.warna() == Warna.MERAH ? "warn" : "ok";
-                Color bg = new Color(switch (nilai.warna()) {
+                Color bg = latar(switch (nilai.warna()) {
                     case MERAH -> 0xFDECEA;
                     case HIJAU -> 0xE8F5EE;
                     case KUNING -> 0xFFF0D6;
                     default -> 0xEEEDFD;
                 });
-                Color tx = nilai.warna() == Warna.BIRU ? BLUE : tintaPill(nilai.warna());
+                Color tx = nilai.warna() == Warna.BIRU ? AKSEN : tintaPill(nilai.warna());
                 g2.setFont(fs(11));
                 int isi = adaIkon ? 17 : 0;
                 int w = Math.min(getWidth() - x0 - 2, g2.getFontMetrics().stringWidth(nilai.teks()) + 16 + isi);
@@ -939,12 +989,12 @@ final class Ui {
                 int x = getWidth() - 12 - lebarAksi(nilai, fm), y = (getHeight() - 32) / 2;
                 for (Act a : nilai.daftar()) {
                     int w = fm.stringWidth(a.label()) + 18;
-                    int[] c = !a.aktif() ? new int[]{0xF5F7FC, 0xD9E0F1, 0x56617A} : switch (a.jenis()) {
+                    int[] c = !a.aktif() ? gelap ? new int[]{0x1D293D, 0x2C3A52, 0x7C8AA0} : new int[]{0xF5F7FC, 0xD9E0F1, 0x56617A} : switch (a.jenis()) {
                         case PRIMARY -> new int[]{0x2347D6, 0x2347D6, 0xFFFFFF};
                         case DANGER_SOLID -> new int[]{0xB42318, 0xB42318, 0xFFFFFF};
-                        case DANGER -> new int[]{0xFDECEA, 0xB42318, 0xB42318};
-                        case GOLD -> new int[]{0xFFF0D6, 0x7A5200, 0x7A5200};
-                        default -> new int[]{0xFFFFFF, 0xD9E0F1, 0x2347D6};
+                        case DANGER -> gelap ? new int[]{0x3F1D1D, 0x7F3430, 0xFF9B91} : new int[]{0xFDECEA, 0xB42318, 0xB42318};
+                        case GOLD -> gelap ? new int[]{0x3D3018, 0x8A6A20, 0xFFD36B} : new int[]{0xFFF0D6, 0x7A5200, 0x7A5200};
+                        default -> gelap ? new int[]{0x23314A, 0x3A4C6B, 0x8CCBFF} : new int[]{0xFFFFFF, 0xD9E0F1, 0x2347D6};
                     };
                     g2.setColor(new Color(c[0]));
                     g2.fillRoundRect(x, y, w, 31, 14, 14);
@@ -962,13 +1012,13 @@ final class Ui {
                 int w = fm.stringWidth(a.label()) + 24;
                 boolean bahaya = a.jenis() == K.DANGER;
                 RoundRectangle2D r = new RoundRectangle2D.Double(x + 0.5, y + 0.5, w - 1, 39, 12, 12);
-                g2.setColor(a.aktif() ? Color.WHITE : new Color(0xE8EBF3));
+                g2.setColor(a.aktif() ? CARD : ALT);
                 g2.fill(r);
                 g2.setStroke(a.aktif() ? new java.awt.BasicStroke(1.5f) : new java.awt.BasicStroke(1.5f, 0, 0, 10f,
                         new float[]{4f, 3f}, 0f));
                 g2.setColor(!a.aktif() ? new Color(0x8591B0) : bahaya ? MERAH : new Color(0xB9C5EC));
                 g2.draw(r);
-                g2.setColor(!a.aktif() ? MUTED : bahaya ? MERAH : BLUE);
+                g2.setColor(!a.aktif() ? MUTED : bahaya ? MERAH : AKSEN);
                 g2.drawString(a.label(), x + 12, y + (40 + fm.getAscent() - fm.getDescent()) / 2f);
                 x += w + 16;
             }
@@ -1006,7 +1056,7 @@ final class Ui {
             }
         };
         p.setOpaque(true);
-        p.setBackground(Color.WHITE);
+        p.setBackground(CARD);
         JTableHeader h = t.getTableHeader();
         p.add(h, BorderLayout.NORTH);
         p.add(t, BorderLayout.CENTER);
@@ -1175,7 +1225,7 @@ final class Ui {
                 Graphics2D g2 = aa(g);
                 g2.setColor(new Color(14, 26, 61, 40));
                 g2.fill(new RoundRectangle2D.Double(2, 6, getWidth() - 4, getHeight() - 6, 14, 14));
-                g2.setColor(galat ? new Color(0xBA1A1A) : INK);
+                g2.setColor(galat ? new Color(0xBA1A1A) : GELAP);
                 g2.fill(new RoundRectangle2D.Double(0, 0, getWidth(), getHeight() - 6, 14, 14));
                 Icons.draw(g2, galat ? "warn" : "ok", 16, (getHeight() - 24) / 2.0, 18, Color.WHITE);
                 g2.dispose();
@@ -1321,13 +1371,13 @@ final class Ui {
     }
 
     static Card kartuCatatan(String judul, String... baris) {
-        Card c = new Card(new Color(0xFFF3D1), new Color(0xF2D58A));
+        Card c = new Card(latar(0xFFF3D1), latar(0xF2D58A));
         c.setLayout(new BoxLayout(c, BoxLayout.Y_AXIS));
-        c.add(kiri(lbl(judul, fb(14), new Color(0x6B5200))));
+        c.add(kiri(lbl(judul, fb(14), tinta(0x6B5200))));
         for (String b : baris) {
             c.add(jarak(6));
             JComponent t = teks(b);
-            t.setForeground(new Color(0x6B5200));
+            t.setForeground(tinta(0x6B5200));
             c.add(kiri(t));
         }
         return c;

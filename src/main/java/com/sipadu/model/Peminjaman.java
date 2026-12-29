@@ -8,7 +8,7 @@ public class Peminjaman {
     private final Anggota anggota;
     private final Buku buku;
     private final LocalDate tglPinjam;
-    private final LocalDate tglJatuhTempo;
+    private LocalDate tglJatuhTempo;
     private LocalDate tglKembali;
     private int denda;
 
@@ -45,6 +45,10 @@ public class Peminjaman {
 
     public LocalDate getTglJatuhTempo() {
         return tglJatuhTempo;
+    }
+
+    public void setTglJatuhTempo(LocalDate tglJatuhTempo) {
+        this.tglJatuhTempo = tglJatuhTempo;
     }
 
     public LocalDate getTglKembali() {

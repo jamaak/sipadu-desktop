@@ -124,7 +124,7 @@ class AbsensiPanel extends Halaman {
             Graphics2D g2 = Ui.aa(g);
             int w = getWidth(), h = getHeight() - 1;
             Color tinta = k != null ? Ui.HIJAU : Ui.MERAH;
-            g2.setColor(k != null ? new Color(0xE8F5EE) : new Color(0xFEF2F2));
+            g2.setColor(k != null ? Ui.latar(0xE8F5EE) : Ui.latar(0xFEF2F2));
             g2.fill(new RoundRectangle2D.Double(0, 0, w - 1, h, 24, 24));
             g2.setColor(tinta);
             g2.draw(new RoundRectangle2D.Double(0.5, 0.5, w - 2, h - 1, 24, 24));
@@ -138,7 +138,7 @@ class AbsensiPanel extends Halaman {
             g2.drawString("Kehadiran berhasil dicatat", 40, 28);
             String jam = k.getWaktu().format(Ui.JAM);
             g2.drawString(jam, w - 16 - g2.getFontMetrics().stringWidth(jam), 28);
-            g2.setColor(Color.WHITE);
+            g2.setColor(Ui.CARD);
             g2.fillRoundRect(14, 42, w - 28, 68, 18, 18);
             g2.setColor(Ui.INK);
             g2.setFont(Ui.fh(15));
@@ -149,7 +149,7 @@ class AbsensiPanel extends Halaman {
             String status = k.isAnggota() ? "Anggota" : "Non-Anggota";
             g2.setFont(Ui.fs(12));
             int lp = g2.getFontMetrics().stringWidth(status) + 22;
-            g2.setColor(new Color(0xE8F5EE));
+            g2.setColor(Ui.latar(0xE8F5EE));
             g2.fillRoundRect(w - 28 - lp, 65, lp, 22, 22, 22);
             g2.setColor(Ui.HIJAU);
             g2.drawString(status, w - 17 - lp, 80);
@@ -160,7 +160,7 @@ class AbsensiPanel extends Halaman {
     /** Daftar 5 kunjungan terakhir dengan avatar inisial berwarna. */
     private static final class Terbaru extends JComponent {
         private List<Kunjungan> data = List.of();
-        private static final Color[] LATAR = {Ui.BLUE, Ui.VIOLET, Ui.INK, new Color(0x0F8B8D), Ui.GOLD};
+        private static final Color[] LATAR = {Ui.BLUE, Ui.VIOLET, Ui.GELAP, new Color(0x0F8B8D), Ui.GOLD};
 
         void isi(List<Kunjungan> semua) {
             data = semua.stream().sorted(Comparator.comparing(Kunjungan::getWaktu).reversed()).limit(5).toList();
@@ -191,7 +191,7 @@ class AbsensiPanel extends Halaman {
                 }
                 g2.setColor(LATAR[i % 5]);
                 g2.fill(new Ellipse2D.Double(0, y + 13, 36, 36));
-                g2.setColor(i % 5 == 4 ? Ui.INK : Color.WHITE);
+                g2.setColor(i % 5 == 4 ? Ui.GELAP : Color.WHITE);
                 g2.setFont(Ui.fs(12));
                 FontMetrics fm = g2.getFontMetrics();
                 String ini = Ui.inisial(k.getNama());

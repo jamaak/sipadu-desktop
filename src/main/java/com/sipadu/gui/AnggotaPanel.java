@@ -84,7 +84,7 @@ class AnggotaPanel extends Halaman {
         daftar.add(Ui.kiri(Ui.judulKartu("Daftar Anggota", jumlah)));
         daftar.add(Ui.kiri(Ui.kotakTabel(tabel)));
         daftar.add(Ui.jarak(12));
-        Ui.Card ket = new Ui.Card(new Color(0xF5F7FC), Ui.LINE);
+        Ui.Card ket = new Ui.Card(Ui.latar(0xF5F7FC), Ui.LINE);
         ket.arc = 16;
         ket.setBorder(Ui.pad(9, 14, 16, 14));
         ket.setLayout(new java.awt.BorderLayout(10, 0));
@@ -329,7 +329,7 @@ class AnggotaPanel extends Halaman {
             Graphics2D g2 = Ui.aa(g);
             int w = getWidth(), h = getHeight();
             Color redup = new Color(0x9AA6CC);
-            g2.setColor(Ui.INK);
+            g2.setColor(Ui.GELAP);
             g2.fillRoundRect(0, 0, w, h, 28, 28);
             g2.setColor(Ui.GOLD);
             g2.fillRoundRect(w - 44, -6, 22, 36, 8, 8);
@@ -344,7 +344,7 @@ class AnggotaPanel extends Halaman {
             Color tx = hitam ? Ui.MERAH : Ui.HIJAU;
             g2.setFont(Ui.fs(11));
             int pw = g2.getFontMetrics().stringWidth(st) + 34, px = w - 52 - pw;
-            g2.setColor(new Color(hitam ? 0xFDECEA : 0xE8F5EE));
+            g2.setColor(Ui.latar(hitam ? 0xFDECEA : 0xE8F5EE));
             g2.fillRoundRect(px, 30, pw, 22, 22, 22);
             Icons.draw(g2, hitam ? "ban" : "ok", px + 9, 35, 12, tx);
             g2.setColor(tx);
@@ -386,7 +386,7 @@ class AnggotaPanel extends Halaman {
                 gb.drawImage(barcodeImg, ix, iy, imgW, imgH, null);
                 gb.dispose();
                 g2.setFont(Ui.fs(10));
-                g2.setColor(Ui.INK);
+                g2.setColor(Ui.GELAP);
                 String label = a.getId() + " • CODE 128";
                 g2.drawString(label, bx + (bw - g2.getFontMetrics().stringWidth(label)) / 2, by + bh - 6);
             }

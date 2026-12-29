@@ -36,7 +36,7 @@ class DashboardPanel extends Halaman {
     private final Stat sKunjungan = new Stat("Jumlah Kunjungan", "group", Ui.BLUE, Ui.VIOLET, Color.WHITE);
     private final Stat sAnggota = new Stat("Jumlah Anggota Terdaftar", "user", new Color(0x075A5D), new Color(0x0D7A72),
             Color.WHITE);
-    private final Stat sPinjam = new Stat("Jumlah Peminjam Aktif", "book", Ui.GOLD, new Color(0xFF8A3D), Ui.INK);
+    private final Stat sPinjam = new Stat("Jumlah Peminjam Aktif", "book", Ui.GOLD, new Color(0xFF8A3D), Ui.GELAP);
 
     private final DefaultTableModel mTerlambat = Ui.model("Peminjam / Buku", "Jatuh tempo", "Keterlambatan", "Denda");
     private final Ui.Tabel tTerlambat = Ui.tabel(mTerlambat);
@@ -254,9 +254,9 @@ class DashboardPanel extends Halaman {
         garisAtas = aman ? Ui.HIJAU : Ui.MERAH;
         isiTabel.removeAll();
         isiTabel.add(aman ? kosong : Ui.kotakTabel(tTerlambat));
-        kartuPeringatan.isi = new Color(aman ? 0xE7F5ED : 0xFFF3D1);
+        kartuPeringatan.isi = Ui.latar(aman ? 0xE7F5ED : 0xFFF3D1);
         kartuPeringatan.garis = aman ? Ui.HIJAU : new Color(0xD9A520);
-        teksPeringatan.setForeground(aman ? Ui.HIJAU : new Color(0x6B5200));
+        teksPeringatan.setForeground(aman ? Ui.HIJAU : Ui.tinta(0x6B5200));
         populer.isi(ctx.laporan.bukuTerpopuler(5));
 
         ((javax.swing.text.JTextComponent) teksPeringatan).setText(terlambat.isEmpty()
@@ -396,7 +396,7 @@ class DashboardPanel extends Halaman {
                 g2.drawString(Ui.potong(jdl, g2.getFontMetrics(), w - lebarN - 16), 0, y + 20);
                 g2.setFont(Ui.fb(13));
                 g2.drawString(n, w - lebarN, y + 20);
-                g2.setColor(new Color(0xE7ECF5));
+                g2.setColor(Ui.latar(0xE7ECF5));
                 g2.fill(new RoundRectangle2D.Double(0, y + 27, w, 8, 8, 8));
                 g2.setPaint(new GradientPaint(0, 0, Ui.BLUE, w, 0, Ui.VIOLET));
                 g2.fill(new RoundRectangle2D.Double(0, y + 27, Math.max(10, w * (e.getValue() / (double) maks)), 8, 8, 8));

@@ -48,7 +48,7 @@ class BukuPanel extends Halaman {
             jenis.setSelectedIndex(0);
             refresh();
         });
-        Ui.Card catatan = new Ui.Card(new java.awt.Color(0xFFF0D6), new java.awt.Color(0x7A5200));
+        Ui.Card catatan = new Ui.Card(Ui.latar(0xFFF0D6), Ui.tinta(0x7A5200));
         catatan.arc = 16;
         catatan.setBorder(Ui.pad(9, 14, 16, 14));
         catatan.setLayout(new BorderLayout(10, 0));
@@ -56,7 +56,7 @@ class BukuPanel extends Halaman {
             @Override
             protected void paintComponent(java.awt.Graphics g) {
                 java.awt.Graphics2D g2 = Ui.aa(g);
-                Icons.draw(g2, "info", 0, 1, 15, new java.awt.Color(0x7A5200));
+                Icons.draw(g2, "info", 0, 1, 15, Ui.tinta(0x7A5200));
                 g2.dispose();
             }
         };
@@ -64,7 +64,7 @@ class BukuPanel extends Halaman {
         catatan.add(info, BorderLayout.WEST);
         javax.swing.JComponent isiCatatan = Ui.teks("Setiap buku memiliki barcode Code 128 berdasarkan ID buku. Gunakan tombol Barcode untuk melihat atau menyimpan PNG; scanner USB dapat dipakai pada form peminjaman. Judul wajib diisi dan stok tidak boleh negatif.");
         isiCatatan.setFont(Ui.f(13));
-        isiCatatan.setForeground(new java.awt.Color(0x7A5200));
+        isiCatatan.setForeground(Ui.tinta(0x7A5200));
         catatan.add(isiCatatan, BorderLayout.CENTER);
         tambah(catatan);
         tambah(Ui.jarakKomponen(6));
