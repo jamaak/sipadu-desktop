@@ -1,0 +1,6 @@
+no,id_anggota,nama,id_buku,judul,tgl_pinjam,jatuh_tempo,tgl_kembali,denda
+1,AGT001,Andi Pratama,B001,Pemrograman Java Dasar,2026-12-26,2027-01-02,,0
+2,AGT001,Andi Pratama,B003,Laskar Pelangi,2026-12-28,2027-01-04,,0
+3,AGT002,Siti Rahma,B003,Laskar Pelangi,2026-12-17,2026-12-24,,5000
+4,AGT003,Budi Hartono,B002,Algoritma dan Struktur Data,2026-12-27,2027-01-03,,0
+5,AGT004,Dewi Lestari,B004,Bumi Manusia,2026-12-28,2027-01-04,2026-12-29,0

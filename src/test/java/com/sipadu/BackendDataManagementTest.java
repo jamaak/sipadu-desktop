@@ -2,12 +2,20 @@ package com.sipadu;
 
 import com.sipadu.model.Anggota;
 import com.sipadu.model.Anggota.StatusAnggota;
+import com.sipadu.model.Buku;
 import com.sipadu.model.Kunjungan;
+import com.sipadu.model.Peminjaman;
 import com.sipadu.repository.AnggotaRepository;
+import com.sipadu.repository.BukuRepository;
 import com.sipadu.repository.KunjunganRepository;
+import com.sipadu.repository.PeminjamanRepository;
 import com.sipadu.service.AnggotaService;
+import com.sipadu.service.BukuService;
+import com.sipadu.service.KonfigurasiSipadu;
 import com.sipadu.service.KunjunganService;
+import com.sipadu.service.PeminjamanService;
 import com.sipadu.service.PenyimpananCsv;
+import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,20 +26,34 @@ import java.util.List;
 public class BackendDataManagementTest {
     private static int lulus = 0;
 
+    @Test
+    void jalankanSemuaTesBackendDanCsv() throws Exception {
+        lulus = 0;
+        main(new String[0]);
+    }
+
     public static void main(String[] args) throws Exception {
         Path tempDir = Files.createTempDirectory("sipadu-test-");
         Path anggotaCsv = tempDir.resolve("anggota.csv");
         Path kunjunganCsv = tempDir.resolve("kunjungan.csv");
+        Path bukuCsv = tempDir.resolve("buku.csv");
+        Path peminjamanCsv = tempDir.resolve("peminjaman.csv");
 
-        testModelAnggotaDanValidasiId();
-        testCrudAnggotaDanCsv(anggotaCsv);
-        testValidasiStatusAnggota();
-        testKunjunganDanDuplikasi(kunjunganCsv);
-        testParserCsvRfc4180();
-
-        Files.deleteIfExists(anggotaCsv);
-        Files.deleteIfExists(kunjunganCsv);
-        Files.deleteIfExists(tempDir);
+        try {
+            testModelAnggotaDanValidasiId();
+            testCrudAnggotaDanCsv(anggotaCsv);
+            testValidasiStatusAnggota();
+            testKunjunganDanDuplikasi(kunjunganCsv);
+            testParserCsvRfc4180();
+            testBukuPeminjamanDanSinkronCsv(bukuCsv, anggotaCsv, peminjamanCsv);
+            testKonfigurasiSipadu(tempDir);
+        } finally {
+            Files.deleteIfExists(anggotaCsv);
+            Files.deleteIfExists(kunjunganCsv);
+            Files.deleteIfExists(bukuCsv);
+            Files.deleteIfExists(peminjamanCsv);
+            Files.deleteIfExists(tempDir);
+        }
 
         System.out.println("SEMUA TES LULUS: " + lulus + " asersi berhasil.");
     }
@@ -162,6 +184,63 @@ public class BackendDataManagementTest {
         assertEquals(6, decoded.size(), "Jumlah kolom parse harus 6");
         assertEquals("Budi, \"Si Pembaca\"", decoded.get(1), "Isi kutip ganda dan koma harus utuh");
         assertEquals("Denpasar, Bali", decoded.get(2), "Alamat dengan koma harus utuh");
+    }
+
+    private static void testBukuPeminjamanDanSinkronCsv(Path bukuCsv, Path anggotaCsv, Path peminjamanCsv) throws Exception {
+        Files.deleteIfExists(anggotaCsv);
+        BukuRepository bukuRepo = new BukuRepository(bukuCsv);
+        AnggotaRepository anggotaRepo = new AnggotaRepository(anggotaCsv);
+        PeminjamanRepository pinjamRepo = new PeminjamanRepository(peminjamanCsv);
+
+        BukuService bukuSvc = new BukuService(bukuRepo, pinjamRepo);
+        AnggotaService anggotaSvc = new AnggotaService(anggotaRepo);
+        PeminjamanService pinjamSvc = new PeminjamanService(pinjamRepo, anggotaRepo, bukuRepo);
+
+        Buku b1 = bukuSvc.tambah("Clean Code, Edisi 2", "Robert C. Martin", "Teknologi", 3);
+        assertEquals("B001", b1.getId(), "ID buku pertama harus B001");
+        bukuSvc.ubah("B001", "", "", "Pemrograman", 4);
+
+        Anggota a1 = anggotaSvc.daftar("Putu Pembaca", "Denpasar", "08123456");
+        Peminjaman p1 = pinjamSvc.pinjam(a1.getId(), b1.getId(), LocalDate.now().minusDays(2));
+        assertEquals(1, p1.getId(), "ID peminjaman pertama harus 1");
+        assertEquals(3, bukuSvc.cari("B001").getStok(), "Stok buku harus berkurang jadi 3 setelah dipinjam");
+
+        // Reload semua dari CSV
+        BukuRepository bukuReload = new BukuRepository(bukuCsv);
+        AnggotaRepository anggotaReload = new AnggotaRepository(anggotaCsv);
+        PeminjamanRepository pinjamReload = new PeminjamanRepository(peminjamanCsv);
+        bukuReload.muatDariCsv(bukuCsv);
+        anggotaReload.muatDariCsv(anggotaCsv);
+        pinjamReload.muatDariCsv(peminjamanCsv, anggotaReload, bukuReload);
+
+        assertEquals(1, bukuReload.jumlah(), "Jumlah buku reload harus 1");
+        assertEquals("Clean Code, Edisi 2", bukuReload.cari("B001").getJudul(), "Judul buku dengan koma harus utuh");
+        assertEquals("Pemrograman", bukuReload.cari("B001").getKategori(), "Kategori ubahan harus tersimpan di CSV");
+        assertEquals(3, bukuReload.cari("B001").getStok(), "Stok setelah pinjam harus tersimpan di CSV");
+        assertEquals("B002", bukuReload.buatIdBerikutnya(), "ID buku berikutnya harus B002 setelah reload");
+        assertEquals(1, pinjamReload.jumlah(), "Jumlah peminjaman reload harus 1");
+        assertTrue(pinjamReload.cariAktif("AGT001", "B001") != null, "Peminjaman aktif harus pulih dari CSV");
+
+        // Kembalikan buku via service reload lalu verifikasi CSV stok & tgl_kembali terupdate
+        PeminjamanService pinjamSvcReload = new PeminjamanService(pinjamReload, anggotaReload, bukuReload);
+        pinjamSvcReload.kembalikan("AGT001", "B001");
+        assertEquals(4, bukuReload.cari("B001").getStok(), "Stok harus kembali 4 setelah pengembalian");
+
+        PeminjamanRepository pinjamCek = new PeminjamanRepository();
+        pinjamCek.muatDariCsv(peminjamanCsv, anggotaReload, bukuReload);
+        assertFalse(pinjamCek.semua().get(0).isAktif(), "Status dikembalikan harus tersimpan di peminjaman.csv");
+    }
+
+    private static void testKonfigurasiSipadu(Path tempDir) {
+        KonfigurasiSipadu cfg = KonfigurasiSipadu.muatDefault();
+        assertEquals("sipadu-desktop", cfg.getAppName(), "spring.application.name harus terbaca dari application.properties");
+        assertEquals("buku.csv", cfg.getBukuCsv().getFileName().toString(), "Nama berkas buku.csv harus sesuai konfigurasi");
+        assertEquals("anggota.csv", cfg.getAnggotaCsv().getFileName().toString(), "Nama berkas anggota.csv harus sesuai konfigurasi");
+        assertEquals("peminjaman.csv", cfg.getPeminjamanCsv().getFileName().toString(), "Nama berkas peminjaman.csv harus sesuai konfigurasi");
+        assertEquals("kunjungan.csv", cfg.getKunjunganCsv().getFileName().toString(), "Nama berkas kunjungan.csv harus sesuai konfigurasi");
+
+        KonfigurasiSipadu custom = KonfigurasiSipadu.untukFolder(tempDir);
+        assertEquals(tempDir.resolve("anggota.csv"), custom.getAnggotaCsv(), "Folder kustom konfigurasi harus cocok");
     }
 
     private static void assertTrue(boolean kondisi, String pesan) {

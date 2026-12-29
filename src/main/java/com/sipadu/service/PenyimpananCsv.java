@@ -1,9 +1,5 @@
 package com.sipadu.service;
 
-import com.sipadu.model.Anggota;
-import com.sipadu.model.Buku;
-import com.sipadu.model.Kunjungan;
-import com.sipadu.model.Peminjaman;
 import com.sipadu.repository.AnggotaRepository;
 import com.sipadu.repository.BukuRepository;
 import com.sipadu.repository.KunjunganRepository;
@@ -18,12 +14,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * BONUS: menyimpan data in-memory ke berkas CSV. Data utama tetap berada di List/Map
- * (repository) dan boleh hilang saat aplikasi ditutup; ekspor ini bersifat opsional.
+ * Pengelola ekspor dan impor berkas CSV (UTF-8, kompatibel RFC 4180).
+ * Mendukung penyimpanan persisten untuk data anggota, kunjungan, buku, dan peminjaman.
  */
 public class PenyimpananCsv {
-    private static final DateTimeFormatter TGL = DateTimeFormatter.ofPattern("yyyy-MM-dd");
-    private static final DateTimeFormatter WAKTU = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    public static final DateTimeFormatter TGL = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+    public static final DateTimeFormatter WAKTU = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final BukuRepository buku;
     private final AnggotaRepository anggota;
@@ -41,52 +37,85 @@ public class PenyimpananCsv {
     /** Menulis buku.csv, anggota.csv, peminjaman.csv, kunjungan.csv ke folder yang dipilih. */
     public void eksporSemua(Path folder) throws IOException {
         Files.createDirectories(folder);
-        List<String> b = new ArrayList<>();
-        b.add("id,judul,penulis,kategori,stok");
-        for (Buku x : buku.semua()) {
-            b.add(baris(x.getId(), x.getJudul(), x.getPenulis(), x.getKategori(), String.valueOf(x.getStok())));
-        }
-        tulis(folder.resolve("buku.csv"), b);
+        buku.simpanKeCsv(folder.resolve("buku.csv"));
+        anggota.simpanKeCsv(folder.resolve("anggota.csv"));
+        peminjaman.simpanKeCsv(folder.resolve("peminjaman.csv"));
+        kunjungan.simpanKeCsv(folder.resolve("kunjungan.csv"));
+    }
 
-        List<String> a = new ArrayList<>();
-        a.add("id,nama,alamat,telepon,tanggal_daftar,status");
-        for (Anggota x : anggota.semua()) {
-            a.add(baris(x.getId(), x.getNama(), x.getAlamat(), x.getTelepon(),
-                    x.getTanggalDaftar().format(TGL), x.isBlacklist() ? "BLACKLIST" : "AKTIF"));
+    /** Memuat seluruh berkas CSV (buku, anggota, peminjaman, kunjungan) dari folder jika tersedia. */
+    public void muatSemua(Path folder) throws IOException {
+        Path fileBuku = folder.resolve("buku.csv");
+        if (Files.exists(fileBuku)) {
+            buku.muatDariCsv(fileBuku);
         }
-        tulis(folder.resolve("anggota.csv"), a);
-
-        tulis(folder.resolve("peminjaman.csv"), peminjamanCsv());
-
-        List<String> k = new ArrayList<>();
-        k.add("waktu,nama,id_anggota");
-        for (Kunjungan x : kunjungan.semua()) {
-            k.add(baris(x.getWaktu().format(WAKTU), x.getNama(), x.isAnggota() ? x.getIdAnggota() : ""));
+        Path fileAnggota = folder.resolve("anggota.csv");
+        if (Files.exists(fileAnggota)) {
+            anggota.muatDariCsv(fileAnggota);
         }
-        tulis(folder.resolve("kunjungan.csv"), k);
+        Path filePeminjaman = folder.resolve("peminjaman.csv");
+        if (Files.exists(filePeminjaman)) {
+            peminjaman.muatDariCsv(filePeminjaman, anggota, buku);
+        }
+        Path fileKunjungan = folder.resolve("kunjungan.csv");
+        if (Files.exists(fileKunjungan)) {
+            kunjungan.muatDariCsv(fileKunjungan);
+        }
+    }
+
+    /** Memuat anggota.csv dan kunjungan.csv dari folder jika berkas tersedia. */
+    public void muatAnggotaDanKunjungan(Path folder) throws IOException {
+        Path fileAnggota = folder.resolve("anggota.csv");
+        if (Files.exists(fileAnggota)) {
+            anggota.muatDariCsv(fileAnggota);
+        }
+        Path fileKunjungan = folder.resolve("kunjungan.csv");
+        if (Files.exists(fileKunjungan)) {
+            kunjungan.muatDariCsv(fileKunjungan);
+        }
+    }
+
+    public void simpanBuku(Path berkas) throws IOException {
+        buku.simpanKeCsv(berkas);
+    }
+
+    public void muatBuku(Path berkas) throws IOException {
+        buku.muatDariCsv(berkas);
+    }
+
+    public void simpanAnggota(Path berkas) throws IOException {
+        anggota.simpanKeCsv(berkas);
+    }
+
+    public void muatAnggota(Path berkas) throws IOException {
+        anggota.muatDariCsv(berkas);
+    }
+
+    public void simpanPeminjaman(Path berkas) throws IOException {
+        peminjaman.simpanKeCsv(berkas);
+    }
+
+    public void muatPeminjaman(Path berkas) throws IOException {
+        peminjaman.muatDariCsv(berkas, anggota, buku);
+    }
+
+    public void simpanKunjungan(Path berkas) throws IOException {
+        kunjungan.simpanKeCsv(berkas);
+    }
+
+    public void muatKunjungan(Path berkas) throws IOException {
+        kunjungan.muatDariCsv(berkas);
     }
 
     public void eksporPeminjaman(Path berkas) throws IOException {
-        tulis(berkas, peminjamanCsv());
+        peminjaman.simpanKeCsv(berkas);
     }
 
     public void tulisBaris(Path berkas, List<String> baris) throws IOException {
         tulis(berkas, baris);
     }
 
-    private List<String> peminjamanCsv() {
-        List<String> p = new ArrayList<>();
-        p.add("no,id_anggota,nama,id_buku,judul,tgl_pinjam,jatuh_tempo,tgl_kembali,denda");
-        for (Peminjaman x : peminjaman.semua()) {
-            p.add(baris(String.valueOf(x.getId()), x.getAnggota().getId(), x.getAnggota().getNama(),
-                    x.getBuku().getId(), x.getBuku().getJudul(), x.getTglPinjam().format(TGL),
-                    x.getTglJatuhTempo().format(TGL),
-                    x.getTglKembali() == null ? "" : x.getTglKembali().format(TGL),
-                    String.valueOf(PeminjamanService.estimasiDenda(x))));
-        }
-        return p;
-    }
-
+    /** Memformat array nilai menjadi satu baris CSV yang aman (quoting RFC 4180). */
     public static String baris(String... nilai) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < nilai.length; i++) {
@@ -94,7 +123,7 @@ public class PenyimpananCsv {
                 sb.append(',');
             }
             String v = nilai[i] == null ? "" : nilai[i];
-            if (v.contains(",") || v.contains("\"") || v.contains("\n")) {
+            if (v.contains(",") || v.contains("\"") || v.contains("\n") || v.contains("\r")) {
                 v = "\"" + v.replace("\"", "\"\"") + "\"";
             }
             sb.append(v);
@@ -102,7 +131,54 @@ public class PenyimpananCsv {
         return sb.toString();
     }
 
-    private static void tulis(Path berkas, List<String> baris) throws IOException {
+    /** Mem-parse satu baris CSV menjadi daftar kolom (mendukung tanda kutip ganda & koma di dalam field). */
+    public static List<String> parseBaris(String line) {
+        List<String> hasil = new ArrayList<>();
+        if (line == null) {
+            return hasil;
+        }
+        StringBuilder saatIni = new StringBuilder();
+        boolean dalamKutip = false;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (dalamKutip) {
+                if (c == '"') {
+                    if (i + 1 < line.length() && line.charAt(i + 1) == '"') {
+                        saatIni.append('"');
+                        i++;
+                    } else {
+                        dalamKutip = false;
+                    }
+                } else {
+                    saatIni.append(c);
+                }
+            } else {
+                if (c == '"') {
+                    dalamKutip = true;
+                } else if (c == ',') {
+                    hasil.add(saatIni.toString());
+                    saatIni.setLength(0);
+                } else {
+                    saatIni.append(c);
+                }
+            }
+        }
+        hasil.add(saatIni.toString());
+        return hasil;
+    }
+
+    public static void tulis(Path berkas, List<String> baris) throws IOException {
+        Path parent = berkas.getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
         Files.write(berkas, baris, StandardCharsets.UTF_8);
+    }
+
+    public static List<String> bacaBaris(Path berkas) throws IOException {
+        if (!Files.exists(berkas)) {
+            return new ArrayList<>();
+        }
+        return Files.readAllLines(berkas, StandardCharsets.UTF_8);
     }
 }

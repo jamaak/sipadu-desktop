@@ -10,7 +10,6 @@ import java.util.List;
 public class BukuService {
     private final BukuRepository repo;
     private final PeminjamanRepository pinjamRepo;
-    private int urut = 0;
 
     public BukuService(BukuRepository repo, PeminjamanRepository pinjamRepo) {
         this.repo = repo;
@@ -24,8 +23,9 @@ public class BukuService {
         if (stok < 0) {
             throw new IllegalArgumentException("Stok tidak boleh negatif.");
         }
-        urut++;
-        Buku b = new Buku(String.format("B%03d", urut), judul.trim(), penulis.trim(), kategori.trim(), stok);
+        String idBaru = repo.buatIdBerikutnya();
+        Buku b = new Buku(idBaru, judul.trim(), penulis == null ? "" : penulis.trim(),
+                kategori == null ? "" : kategori.trim(), stok);
         repo.simpan(b);
         return b;
     }
@@ -36,18 +36,19 @@ public class BukuService {
         if (b == null) {
             throw new IllegalArgumentException("Buku dengan ID " + id + " tidak ditemukan.");
         }
-        if (!judul.isBlank()) {
+        if (judul != null && !judul.isBlank()) {
             b.setJudul(judul.trim());
         }
-        if (!penulis.isBlank()) {
+        if (penulis != null && !penulis.isBlank()) {
             b.setPenulis(penulis.trim());
         }
-        if (!kategori.isBlank()) {
+        if (kategori != null && !kategori.isBlank()) {
             b.setKategori(kategori.trim());
         }
         if (stok >= 0) {
             b.setStok(stok);
         }
+        repo.sinkronCsv();
         return b;
     }
 

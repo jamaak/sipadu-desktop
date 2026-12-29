@@ -8,10 +8,13 @@ if exist dist rmdir /s /q dist
 mkdir build\classes
 mkdir build\input
 
-javac -encoding UTF-8 -sourcepath src\main\java -d build\classes src\main\java\com\sipadu\gui\DesktopMain.java
+javac -encoding UTF-8 -cp "lib\*" -sourcepath src\main\java -d build\classes src\main\java\com\sipadu\gui\DesktopMain.java
 if errorlevel 1 goto error
 
 xcopy src\main\resources build\classes /E /I /Y >nul
+if errorlevel 1 goto error
+
+copy /Y lib\*.jar build\input\ >nul
 if errorlevel 1 goto error
 
 jar --create --file build\input\sipadu.jar --main-class com.sipadu.gui.DesktopMain -C build\classes .
