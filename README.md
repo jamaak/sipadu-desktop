@@ -83,7 +83,11 @@ Pada layar awal aplikasi, pilih peran sesuai kebutuhan:
 
 ## Contributor
 
-- *(Belum ada — silakan isi daftar kontributor di sini)*
+- `jamaak` (Owner)
+- `Raditya-web` (Contributor)
+- `GungYogaPrasetya` (Contributor)
+- `raihanjoeliansyah` (Contributor)
+- `weslyy37-cmyk` (Contributor)
 
 ---
 
