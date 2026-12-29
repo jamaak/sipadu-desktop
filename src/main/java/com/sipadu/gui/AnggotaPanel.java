@@ -73,11 +73,10 @@ class AnggotaPanel extends Halaman {
         pratinjau.add(Ui.kiri(ketKartu));
         ketKartu.setVisible(false);
         pratinjau.add(Ui.jarak(12));
-        downloadBtn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
-        pindaiBtn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
-        pratinjau.add(Ui.kiri(downloadBtn));
-        pratinjau.add(Ui.jarak(8));
-        pratinjau.add(Ui.kiri(pindaiBtn));
+        JPanel tombolKartu = new Ui.Baris(new java.awt.GridLayout(1, 2, 8, 0));
+        tombolKartu.add(downloadBtn);
+        tombolKartu.add(pindaiBtn);
+        pratinjau.add(Ui.kiri(tombolKartu));
         downloadBtn.addActionListener(e -> exportKartu());
         pindaiBtn.addActionListener(e -> bukaScanner());
 
@@ -99,26 +98,26 @@ class AnggotaPanel extends Halaman {
         };
         info.setPreferredSize(new Dimension(16, 16));
         ket.add(info, java.awt.BorderLayout.WEST);
-        JComponent isiKet = Ui.teks("Keterangan: mencabut status blacklist tidak menghapus kewajiban anggota "
-                + "untuk mengembalikan buku yang masih dipinjam.");
+        JComponent isiKet = Ui.teks("Keterangan: anggota yang di-blacklist berstatus Nonaktif dan tidak dapat meminjam. "
+                + "Kewajiban mengembalikan buku tetap berlaku. Anggota yang masih meminjam buku tidak dapat dihapus.");
         isiKet.setFont(Ui.f(13));
         ket.add(isiKet, java.awt.BorderLayout.CENTER);
         daftar.add(Ui.kiri(ket));
-        int[] lebar = {90, 200, 100, 260};
+        int[] lebar = {90, 200, 110, 320};
         for (int i = 0; i < lebar.length; i++) {
             tabel.getColumnModel().getColumn(i).setPreferredWidth(lebar[i]);
         }
-        tabel.lebarTetap(96, 0, 100, 236);
+        tabel.lebarTetap(96, 0, 110, 320);
         Ui.padaAksi(tabel, 3, (baris, tombol) -> {
             Anggota a = tampil.get(baris);
             if (tombol == 0) {
                 dipilih = a;
                 perbaruiKartu();
                 Ui.toast(this, "Menampilkan ID Card " + a.getId() + ".", false);
+            } else if (tombol == 1) {
+                ubahBlacklist(a);
             } else {
-                ctx.anggota.cabutBlacklist(a.getId());
-                refresh();
-                Ui.toast(this, "Status blacklist " + a.getId() + " dicabut.", false);
+                hapus(a);
             }
         });
         tambah(new Susun(form, pratinjau, daftar));
@@ -126,7 +125,7 @@ class AnggotaPanel extends Halaman {
         refresh();
     }
 
-    /** Lebar cukup: form dan kartu di kiri, tabel di kanan. Sempit: berdampingan, tabel di bawah. */
+    /** Lebar cukup: form di kiri atas, pratinjau di kanan atas. Sempit: ditumpuk. Tabel selalu di bawah. */
     private static final class Susun extends JPanel {
         private final JComponent a, b, c;
 
@@ -149,18 +148,22 @@ class AnggotaPanel extends Halaman {
 
         private int atur(int w, boolean pasang) {
             int ha = a.getPreferredSize().height, hb = b.getPreferredSize().height, hc = c.getPreferredSize().height;
-            if (w >= 920) {
+            int atas;
+            if (w >= 680) {
+                int separuh = (w - 16) / 2;
+                atas = Math.max(ha, hb);
                 if (pasang) {
-                    a.setBounds(0, 0, 310, ha);
-                    b.setBounds(0, ha + 16, 310, hb);
-                    c.setBounds(330, 0, w - 330, hc);
+                    a.setBounds(0, 0, separuh, atas);
+                    b.setBounds(separuh + 16, 0, w - separuh - 16, atas);
                 }
-                return Math.max(ha + 16 + hb, hc);
+            } else {
+                atas = ha + 16 + hb;
+                if (pasang) {
+                    a.setBounds(0, 0, w, ha);
+                    b.setBounds(0, ha + 16, w, hb);
+                }
             }
-            int atas = Math.max(ha, hb), separuh = (w - 16) / 2;
             if (pasang) {
-                a.setBounds(0, 0, separuh, atas);
-                b.setBounds(separuh + 16, 0, w - separuh - 16, atas);
                 c.setBounds(0, atas + 16, w, hc);
             }
             return atas + 16 + hc;
@@ -181,17 +184,18 @@ class AnggotaPanel extends Halaman {
     @Override
     public void refresh() {
         tampil = ctx.anggota.semua();
-        if (dipilih == null && !tampil.isEmpty()) {
-            dipilih = tampil.get(0);
+        if (dipilih == null || !tampil.contains(dipilih)) {
+            dipilih = tampil.isEmpty() ? null : tampil.get(0);
         }
         model.setRowCount(0);
         for (Anggota a : tampil) {
-            Ui.Act cabut = new Ui.Act("Cabut Blacklist", Ui.K.GOLD, true);
+            Ui.Act blacklist = a.isBlacklist()
+                    ? new Ui.Act("Cabut Blacklist", Ui.K.GOLD, true)
+                    : new Ui.Act("Blacklist", Ui.K.DANGER, true);
             model.addRow(new Object[]{a.getId(), new Ui.Dua(a.getNama(), ""),
-                    a.isBlacklist() ? new Ui.Pill("Blacklist", Ui.Warna.MERAH, "ban") : new Ui.Pill("Aktif", Ui.Warna.HIJAU),
-                    a.isBlacklist()
-                            ? Ui.Aksi.dari(new Ui.Act("Lihat ID Card", Ui.K.SOFT, true), cabut)
-                            : Ui.Aksi.dari(new Ui.Act("Lihat ID Card", Ui.K.SOFT, true))});
+                    a.isAktif() ? new Ui.Pill("Aktif", Ui.Warna.HIJAU) : new Ui.Pill("Nonaktif", Ui.Warna.MERAH, "ban"),
+                    Ui.Aksi.dari(new Ui.Act("Lihat ID Card", Ui.K.SOFT, true), blacklist,
+                            new Ui.Act("Hapus", Ui.K.DANGER_SOLID, true))});
         }
         jumlah.setText(tampil.size() + " anggota terdaftar");
         perbaruiKartu();
@@ -208,6 +212,32 @@ class AnggotaPanel extends Halaman {
             return;
         }
         ketKartu.setVisible(false);
+    }
+
+    private void ubahBlacklist(Anggota a) {
+        boolean masukkan = !a.isBlacklist();
+        ctx.anggota.setBlacklist(a.getId(), masukkan);
+        refresh();
+        Ui.toast(this, masukkan
+                ? a.getId() + " di-blacklist. Status menjadi Nonaktif."
+                : "Blacklist " + a.getId() + " dicabut. Status kembali Aktif.", false);
+    }
+
+    private void hapus(Anggota a) {
+        int pinjaman = ctx.peminjaman.jumlahPinjamanAktif(a.getId());
+        if (pinjaman > 0) {
+            Ui.info(this, "Anggota belum bisa dihapus", a.getNama() + " (" + a.getId() + ") masih meminjam "
+                    + pinjaman + " buku. Selesaikan pengembalian buku terlebih dahulu.");
+            return;
+        }
+        if (!Ui.konfirmasi(this, "Hapus anggota secara permanen?",
+                a.getNama() + " (" + a.getId() + ") akan dihapus secara permanen. "
+                        + "Tindakan ini tidak dapat dibatalkan.", "Hapus Permanen")) {
+            return;
+        }
+        ctx.anggota.hapus(a.getId());
+        refresh();
+        Ui.toast(this, "Anggota " + a.getId() + " dihapus.", false);
     }
 
     private void exportKartu() {
@@ -309,8 +339,8 @@ class AnggotaPanel extends Halaman {
             g2.setColor(redup);
             g2.setFont(Ui.f(12));
             g2.drawString("Kartu Anggota", 22, 57);
-            boolean hitam = a.isBlacklist();
-            String st = hitam ? "Blacklist" : "Aktif";
+            boolean hitam = !a.isAktif();
+            String st = hitam ? "Nonaktif" : "Aktif";
             Color tx = hitam ? Ui.MERAH : Ui.HIJAU;
             g2.setFont(Ui.fs(11));
             int pw = g2.getFontMetrics().stringWidth(st) + 34, px = w - 52 - pw;

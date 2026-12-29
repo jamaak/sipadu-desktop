@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.stream.Stream;
 
 /**
  * Menyatukan konfigurasi, repository, dan service SIPADU dengan penyimpanan CSV otomatis
@@ -56,6 +57,11 @@ final class AppContext {
 
         csv = new PenyimpananCsv(bukuRepo, anggotaRepo, pinjamRepo, kunjunganRepo);
 
+        anggota.setIdRiwayat(() -> Stream.concat(
+                pinjamRepo.semua().stream().map(p -> p.getAnggota().getId()),
+                kunjunganRepo.semua().stream().filter(k -> k.isAnggota()).map(k -> k.getIdAnggota())
+        ).toList());
+
         isiDataAwal(bukuRepo, anggotaRepo, pinjamRepo, kunjunganRepo);
     }
 
@@ -87,7 +93,7 @@ final class AppContext {
         if (Files.exists(anggotaCsv)) {
             try {
                 anggotaRepo.muatDariCsv(anggotaCsv);
-                muatAnggota = anggotaRepo.jumlah() > 0;
+                muatAnggota = true; // daftar kosong tetap sah (semua anggota dihapus)
             } catch (IOException | IllegalArgumentException ignored) {
                 muatAnggota = false;
             }

@@ -5,13 +5,22 @@ import com.sipadu.model.Anggota.StatusAnggota;
 import com.sipadu.repository.AnggotaRepository;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * Service manajemen anggota dengan validasi ID, validasi status, CRUD penuh, dan sinkronisasi CSV.
  */
 public class AnggotaService {
     private final AnggotaRepository repo;
+
+    private Supplier<Collection<String>> idRiwayat = List::of;
+
+    /** Sumber ID yang masih tercatat di riwayat, agar tidak diberikan ke anggota baru. */
+    public void setIdRiwayat(Supplier<Collection<String>> idRiwayat) {
+        this.idRiwayat = idRiwayat;
+    }
 
     public AnggotaService(AnggotaRepository repo) {
         this.repo = repo;
@@ -25,7 +34,7 @@ public class AnggotaService {
         if (nama == null || nama.isBlank()) {
             throw new IllegalArgumentException("Nama tidak boleh kosong.");
         }
-        String idBaru = repo.buatIdBerikutnya();
+        String idBaru = repo.buatIdBerikutnya(idRiwayat.get());
         Anggota a = new Anggota(idBaru, nama.trim(), alamat, telepon, LocalDate.now(), StatusAnggota.AKTIF);
         repo.tambah(a);
         return a;

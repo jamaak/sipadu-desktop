@@ -95,4 +95,8 @@ public class PeminjamanService {
         }
         return false;
     }
+
+    public int jumlahPinjamanAktif(String idAnggota) {
+        return repo.jumlahAktif(idAnggota);
+    }
 }

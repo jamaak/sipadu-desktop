@@ -154,7 +154,7 @@ class BarcodeScannerDialog extends JDialog {
                 tombolTampil.setEnabled(true);
                 boxHasil.setStatus(!a.isBlacklist() || saatBuku == null);
                 hasilNama.setText(a.getNama() + " (" + a.getId() + ")");
-                String status = a.isBlacklist() ? "Blacklist" : "Aktif";
+                String status = a.isAktif() ? "Aktif" : "Nonaktif";
                 hasilDetail.setText("Anggota • Status: " + status + " • Terdaftar " + Ui.tgl(a.getTanggalDaftar())
                         + " • Sumber: " + sumber);
                 statusLbl.setText(a.isBlacklist() && saatBuku != null

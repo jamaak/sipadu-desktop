@@ -9,6 +9,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -145,8 +146,17 @@ public class AnggotaRepository {
 
     /** Menghasilkan ID anggota berikutnya yang unik dengan format AGT###. */
     public String buatIdBerikutnya() {
+        return buatIdBerikutnya(List.of());
+    }
+
+    /** Sama seperti di atas, tetapi juga melewati ID lama yang masih tercatat di riwayat. */
+    public String buatIdBerikutnya(Collection<String> idRiwayat) {
+        List<String> terpakai = new ArrayList<>(data.keySet());
+        for (String id : idRiwayat) {
+            terpakai.add(Anggota.normalisasiId(id));
+        }
         int maxUrut = 0;
-        for (String id : data.keySet()) {
+        for (String id : terpakai) {
             if (id.startsWith("AGT") && id.length() > 3) {
                 try {
                     int angka = Integer.parseInt(id.substring(3));

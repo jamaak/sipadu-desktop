@@ -87,9 +87,9 @@ public class KartuAnggotaService {
         g.setFont(FONT_REG.deriveFont(12f * S));
         g.drawString("Kartu Anggota", 22 * S, 57 * S);
 
-        // Pill status Aktif / Blacklist
-        boolean hitam = anggota.isBlacklist();
-        String st = hitam ? "Blacklist" : "Aktif";
+        // Pill status Aktif / Nonaktif
+        boolean hitam = !anggota.isAktif();
+        String st = hitam ? "Nonaktif" : "Aktif";
         Color tx = hitam ? BLACKLIST_FG : AKTIF_FG;
         g.setFont(FONT_SEMI.deriveFont(11f * S));
         FontMetrics fmSt = g.getFontMetrics();
